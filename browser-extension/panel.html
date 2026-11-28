@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>VTS Auto Editorial AI</title>
+	<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+	<header class="vts-header">
+		<div class="vts-brand-row">
+			<img src="icons/icon-48.png" alt="VTS Logo" class="vts-logo" width="28" height="28">
+			<div>
+				<h1>VTS Editorial AI</h1>
+				<p>E-E-A-T Content &amp; WebP Studio</p>
+			</div>
+		</div>
+		<span id="vts-consent-pill" class="vts-pill is-paused">Opt-In Mode</span>
+	</header>
+
+	<nav class="vts-tabs" role="tablist">
+		<button type="button" class="vts-tab is-active" data-tab="write">Write</button>
+		<button type="button" class="vts-tab" data-tab="queue">Queue (<span id="vts-q-count">0</span>)</button>
+		<button type="button" class="vts-tab" data-tab="wp">WP Sync</button>
+		<button type="button" class="vts-tab" data-tab="settings">Settings</button>
+	</nav>
+
+	<div id="vts-status-box" class="vts-status-box" hidden></div>
+
+	<main class="vts-main">
+		<!-- TAB 1: WRITE & SYNTHESIZE -->
+		<section id="tab-write" class="vts-pane is-active">
+			<div class="vts-card">
+				<label class="vts-label" for="vts-topic-input">Target Keyword or Topic</label>
+				<input type="text" id="vts-topic-input" class="vts-input" placeholder="e.g. technical seo audit checklist for ecommerce">
+
+				<div class="vts-source-bar">
+					<button type="button" id="vts-read-tab-btn" class="vts-btn vts-btn-sec vts-btn-sm">Read Active Tab Context</button>
+					<button type="button" id="vts-clear-ctx-btn" class="vts-btn vts-btn-ghost vts-btn-sm" hidden>Clear Context</button>
+				</div>
+				<textarea id="vts-tab-context" class="vts-textarea vts-ctx-preview" rows="3" placeholder="Optional reference context extracted from the active browser tab..." hidden></textarea>
+
+				<div class="vts-row-2">
+					<div>
+						<label class="vts-label" for="vts-blueprint">E-E-A-T Blueprint</label>
+						<select id="vts-blueprint" class="vts-select">
+							<option value="step_guide">Step-by-Step Guide</option>
+							<option value="data_comparison">Data &amp; ROI Comparison</option>
+							<option value="mistakes_fixes">Mistakes &amp; Fixes</option>
+							<option value="audit_checklist">Audit Checklist</option>
+							<option value="case_strategy">Growth Strategy</option>
+						</select>
+					</div>
+					<div>
+						<label class="vts-label" for="vts-lang">Output Language</label>
+						<select id="vts-lang" class="vts-select">
+							<option value="English">English</option>
+							<option value="Vietnamese">Vietnamese</option>
+							<option value="Spanish">Spanish</option>
+							<option value="French">French</option>
+							<option value="German">German</option>
+							<option value="Portuguese">Portuguese</option>
+							<option value="Japanese">Japanese</option>
+							<option value="Korean">Korean</option>
+						</select>
+					</div>
+				</div>
+
+				<div class="vts-actions-stack">
+					<button type="button" id="vts-generate-btn" class="vts-btn vts-btn-primary">Generate E-E-A-T Article + WebP</button>
+					<button type="button" id="vts-demo-btn" class="vts-btn vts-btn-sec vts-btn-sm">Preview Offline Sample &amp; Infographic</button>
+				</div>
+			</div>
+
+			<!-- GENERATED OUTPUT WORKSPACE -->
+			<div id="vts-output-card" class="vts-card" hidden>
+				<div class="vts-out-head">
+					<h2 id="vts-out-title">Generated Article</h2>
+					<div class="vts-meta-badges">
+						<span class="vts-badge" id="vts-out-kw">keyword</span>
+						<span class="vts-badge vts-badge-blue" id="vts-out-words">0 words</span>
+					</div>
+				</div>
+
+				<div class="vts-canvas-wrap">
+					<canvas id="vts-infographic-canvas" width="1200" height="750"></canvas>
+					<div class="vts-canvas-bar">
+						<button type="button" id="vts-next-palette-btn" class="vts-btn vts-btn-sec vts-btn-sm">Switch Palette</button>
+						<button type="button" id="vts-download-webp-btn" class="vts-btn vts-btn-primary vts-btn-sm">Download 1200x750 WebP</button>
+					</div>
+				</div>
+
+				<div class="vts-seo-meta-box">
+					<div><strong>SEO Title:</strong> <span id="vts-out-seo-title"></span></div>
+					<div><strong>Slug:</strong> <code id="vts-out-slug"></code></div>
+					<div><strong>Meta Desc:</strong> <span id="vts-out-seo-desc"></span></div>
+				</div>
+
+				<div class="vts-copy-grid">
+					<button type="button" id="vts-copy-html-btn" class="vts-btn vts-btn-sec vts-btn-sm">Copy HTML</button>
+					<button type="button" id="vts-copy-md-btn" class="vts-btn vts-btn-sec vts-btn-sm">Copy Markdown</button>
+					<button type="button" id="vts-copy-meta-btn" class="vts-btn vts-btn-sec vts-btn-sm">Copy SEO Meta</button>
+				</div>
+
+				<div id="vts-out-preview" class="vts-html-preview"></div>
+			</div>
+		</section>
+
+		<!-- TAB 2: KEYWORD QUEUE -->
+		<section id="tab-queue" class="vts-pane" hidden>
+			<div class="vts-card">
+				<label class="vts-label" for="vts-queue-raw">Add Target Keywords (one per line)</label>
+				<textarea id="vts-queue-raw" class="vts-textarea" rows="4" placeholder="core web vitals optimization guide&#10;internal linking silo architecture&#10;local seo checklist for small business"></textarea>
+				<button type="button" id="vts-add-queue-btn" class="vts-btn vts-btn-primary vts-btn-sm">Add to Queue</button>
+			</div>
+
+			<div class="vts-card">
+				<div class="vts-flex-between">
+					<h2>Topic Backlog</h2>
+					<button type="button" id="vts-seed-queue-btn" class="vts-btn vts-btn-ghost vts-btn-sm">Load Starter Topics</button>
+				</div>
+				<ul id="vts-queue-list" class="vts-queue-list"></ul>
+			</div>
+		</section>
+
+		<!-- TAB 3: WORDPRESS DIRECT REST PUSH -->
+		<section id="tab-wp" class="vts-pane" hidden>
+			<div class="vts-card">
+				<h2>Send to WordPress (Optional)</h2>
+				<p class="vts-muted">Push your generated E-E-A-T article, 1200x750 WebP featured image, and Rank Math / Yoast SEO metadata directly to your WordPress site using a standard Application Password.</p>
+
+				<label class="vts-label" for="vts-wp-url">WordPress Site URL</label>
+				<input type="url" id="vts-wp-url" class="vts-input" placeholder="https://example.com">
+
+				<label class="vts-label" for="vts-wp-user">WordPress Username</label>
+				<input type="text" id="vts-wp-user" class="vts-input" placeholder="editor_username">
+
+				<label class="vts-label" for="vts-wp-app-pass">Application Password</label>
+				<input type="password" id="vts-wp-app-pass" class="vts-input" placeholder="xxxx xxxx xxxx xxxx xxxx xxxx">
+				<small class="vts-hint">Generate under WordPress Admin &rarr; Users &rarr; Profile &rarr; Application Passwords.</small>
+
+				<label class="vts-label" for="vts-wp-status">Post Status</label>
+				<select id="vts-wp-status" class="vts-select">
+					<option value="draft">Draft (Recommended)</option>
+					<option value="pending">Pending Review</option>
+					<option value="publish">Publish Immediately</option>
+				</select>
+
+				<div class="vts-actions-stack">
+					<button type="button" id="vts-save-wp-btn" class="vts-btn vts-btn-sec vts-btn-sm">Save Connection Locally</button>
+					<button type="button" id="vts-push-wp-btn" class="vts-btn vts-btn-primary">Push Current Article &amp; WebP to WP</button>
+				</div>
+			</div>
+		</section>
+
+		<!-- TAB 4: SETTINGS & PRIVACY -->
+		<section id="tab-settings" class="vts-pane" hidden>
+			<div class="vts-card">
+				<div class="vts-privacy-banner">
+					<strong>BYOK Privacy &amp; Data Transparency:</strong>
+					Your API keys are stored strictly locally in your browser (<code>storage.local</code>) and are never sent to Viettechsoft servers. Outbound requests occur <strong>only</strong> after you opt in below and click Generate or Push.
+				</div>
+
+				<label class="vts-check-row">
+					<input type="checkbox" id="vts-consent-chk">
+					<span><strong>External API Data Consent:</strong> Allow sending prompts and active-tab excerpts (when triggered by me) to Google Gemini API.</span>
+				</label>
+
+				<label class="vts-label" for="vts-api-key">Google Gemini API Key</label>
+				<input type="password" id="vts-api-key" class="vts-input" placeholder="AIzaSy...">
+				<small class="vts-hint">Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.</small>
+
+				<label class="vts-label" for="vts-model">Gemini Model</label>
+				<select id="vts-model" class="vts-select">
+					<option value="gemini-2.5-flash">Gemini 2.5 Flash (Recommended)</option>
+					<option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (Fastest)</option>
+					<option value="gemini-2.5-pro">Gemini 2.5 Pro (Deepest)</option>
+				</select>
+
+				<label class="vts-label" for="vts-brand-name">Brand / Publication Name</label>
+				<input type="text" id="vts-brand-name" class="vts-input" placeholder="e.g. Acme Digital Insights">
+
+				<label class="vts-label" for="vts-brand-ctx">Niche &amp; Expertise Context</label>
+				<input type="text" id="vts-brand-ctx" class="vts-input" placeholder="e.g. B2B SaaS, Web Performance &amp; Technical SEO">
+
+				<label class="vts-label" for="vts-cta-note">Closing Call-to-Action Note</label>
+				<input type="text" id="vts-cta-note" class="vts-input" placeholder="e.g. Contact our team for a tailored audit.">
+
+				<div class="vts-actions-stack">
+					<button type="button" id="vts-save-settings-btn" class="vts-btn vts-btn-primary">Save Settings</button>
+					<button type="button" id="vts-test-api-btn" class="vts-btn vts-btn-sec vts-btn-sm">Test Gemini API Connection</button>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<footer class="vts-footer">
+		<span id="vts-footer-prefix">By</span>
+		<a href="https://viettechsoft.com/" id="vts-footer-link" target="_blank" rel="noopener noreferrer">Viettechsoft</a>
+		&bull;
+		<a href="https://viettechsoft.com/vts-auto-editorial-ai/" target="_blank" rel="noopener noreferrer">Docs &amp; Privacy</a>
+	</footer>
+
+	<script src="panel.js"></script>
+</body>
+</html>

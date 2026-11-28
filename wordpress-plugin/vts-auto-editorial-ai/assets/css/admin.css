@@ -1,0 +1,240 @@
+/**
+ * Admin Styles for VTS Auto Editorial AI
+ *
+ * @package VTS_Auto_Editorial_AI
+ */
+.vtsae-wrap {
+	max-width: 1160px;
+	margin: 20px 20px 40px 0;
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, sans-serif;
+}
+.vtsae-hero {
+	background: linear-gradient(135deg, #0f172a 0%, #1e40af 60%, #2563eb 100%);
+	color: #fff;
+	padding: 24px 28px;
+	border-radius: 14px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 20px;
+	flex-wrap: wrap;
+	margin-bottom: 20px;
+	box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+.vtsae-hero h1 {
+	color: #fff;
+	margin: 0 0 6px;
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+.vtsae-hero p {
+	margin: 0;
+	color: #dbeafe;
+	font-size: 13.5px;
+}
+.vtsae-tabs {
+	display: flex;
+	gap: 8px;
+	margin-bottom: 20px;
+	flex-wrap: wrap;
+}
+.vtsae-tab {
+	padding: 10px 18px;
+	border-radius: 10px;
+	background: #fff;
+	border: 1px solid #cbd5e1;
+	color: #1e293b;
+	text-decoration: none;
+	font-weight: 600;
+	font-size: 13.5px;
+	transition: all 0.15s ease;
+}
+.vtsae-tab:hover {
+	border-color: #2563eb;
+	color: #2563eb;
+}
+.vtsae-tab.is-active {
+	background: #2563eb;
+	border-color: #2563eb;
+	color: #fff;
+}
+.vtsae-stats {
+	display: grid;
+	grid-template-columns: repeat(4, 1fr);
+	gap: 14px;
+	margin-bottom: 20px;
+}
+.vtsae-stat-card {
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	padding: 18px 20px;
+}
+.vtsae-stat-card small {
+	display: block;
+	color: #64748b;
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	margin-bottom: 6px;
+}
+.vtsae-stat-card strong {
+	font-size: 20px;
+	color: #0f172a;
+}
+.vtsae-card {
+	background: #fff;
+	border: 1px solid #e2e8f0;
+	border-radius: 12px;
+	padding: 22px 24px;
+	margin-bottom: 20px;
+}
+.vtsae-card h2 {
+	margin-top: 0;
+	font-size: 17px;
+	color: #0f172a;
+}
+.vtsae-btn-primary {
+	background: #10b981;
+	color: #fff;
+	border: 0;
+	padding: 10px 18px;
+	border-radius: 9px;
+	font-weight: 700;
+	font-size: 13.5px;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+}
+.vtsae-btn-primary:hover {
+	background: #059669;
+	color: #fff;
+}
+.vtsae-btn-primary:disabled,
+.vtsae-btn-sec:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+.vtsae-btn-sec {
+	background: #eff6ff;
+	color: #1d4ed8;
+	border: 1px solid #bfdbfe;
+	padding: 9px 15px;
+	border-radius: 9px;
+	font-weight: 600;
+	font-size: 13px;
+	cursor: pointer;
+	text-decoration: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.vtsae-btn-sec:hover {
+	background: #dbeafe;
+	color: #1e40af;
+}
+.vtsae-slot-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 13px;
+	border-radius: 999px;
+	font-size: 12.5px;
+	font-weight: 600;
+	margin-right: 8px;
+	margin-bottom: 6px;
+}
+.vtsae-slot-done {
+	background: #dcfce7;
+	color: #166534;
+}
+.vtsae-slot-pending {
+	background: #eff6ff;
+	color: #1e40af;
+	border: 1px solid #bfdbfe;
+}
+.vtsae-live-box {
+	display: none;
+	margin-bottom: 18px;
+	padding: 15px 18px;
+	border-radius: 10px;
+	font-size: 13.5px;
+	line-height: 1.55;
+}
+.vtsae-live-box.ok {
+	display: block;
+	background: #ecfdf5;
+	border: 1px solid #6ee7b7;
+	color: #065f46;
+}
+.vtsae-live-box.err {
+	display: block;
+	background: #fef2f2;
+	border: 1px solid #fca5a5;
+	color: #991b1b;
+}
+.vtsae-live-box.wait {
+	display: block;
+	background: #eff6ff;
+	border: 1px solid #93c5fd;
+	color: #1e3a8a;
+}
+.vtsae-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13.5px;
+}
+.vtsae-table th,
+.vtsae-table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid #f1f5f9;
+	text-align: left;
+}
+.vtsae-table th {
+	background: #f8fafc;
+	color: #334155;
+	font-weight: 700;
+}
+.vtsae-wrap .dashicons {
+	font-size: 17px;
+	width: 17px;
+	height: 17px;
+	vertical-align: text-bottom;
+}
+.vtsae-privacy-box {
+	background: #f8fafc;
+	border-left: 4px solid #2563eb;
+	padding: 12px 16px;
+	border-radius: 6px;
+	margin-bottom: 16px;
+	font-size: 13px;
+	color: #334155;
+}
+.vtsae-footer-credit {
+	text-align: right;
+	font-size: 12.5px;
+	color: #64748b;
+	margin-top: 12px;
+}
+.vtsae-footer-credit a {
+	color: #2563eb;
+	text-decoration: none;
+	font-weight: 600;
+}
+.vtsae-feed-grid {
+	display: grid;
+	grid-template-columns: 1fr 1.4fr 1fr;
+	gap: 10px;
+	margin-bottom: 16px;
+}
+@media (max-width: 900px) {
+	.vtsae-stats {
+		grid-template-columns: 1fr 1fr;
+	}
+	.vtsae-feed-grid {
+		grid-template-columns: 1fr;
+	}
+}

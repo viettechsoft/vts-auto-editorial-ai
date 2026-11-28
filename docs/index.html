@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>VTS WebP Infographic &amp; SEO Meta Studio — Open-Source Tool by Viettechsoft</title>
+	<meta name="description" content="Free client-side 1200x750 WebP blog featured image generator and Google SERP snippet preview tool from the VTS Auto Editorial AI open-source suite by Viettechsoft.">
+	<link rel="canonical" href="https://viettechsoft.github.io/vts-auto-editorial-ai/">
+	<link rel="stylesheet" href="style.css">
+	<script type="application/ld+json">
+	{
+		"@context": "https://schema.org",
+		"@type": "WebApplication",
+		"name": "VTS 1200x750 WebP Infographic & SEO Meta Studio",
+		"url": "https://viettechsoft.github.io/vts-auto-editorial-ai/",
+		"applicationCategory": "DesignApplication",
+		"operatingSystem": "Any Modern Web Browser",
+		"offers": {
+			"@type": "Offer",
+			"price": "0",
+			"priceCurrency": "USD"
+		},
+		"isPartOf": {
+			"@type": "SoftwareSourceCode",
+			"name": "VTS Auto Editorial AI",
+			"codeRepository": "https://github.com/viettechsoft/vts-auto-editorial-ai",
+			"url": "https://viettechsoft.com/vts-auto-editorial-ai/"
+		},
+		"author": {
+			"@type": "Organization",
+			"name": "Viettechsoft",
+			"alternateName": "Viettechsoft - Thiết Kế Website Quảng Ninh",
+			"url": "https://viettechsoft.com/"
+		}
+	}
+	</script>
+</head>
+<body>
+	<header class="hero">
+		<div class="container hero-inner">
+			<div>
+				<span class="pill">OPEN-SOURCE GPLv2+ &bull; ZERO SERVER UPLOAD</span>
+				<h1>VTS <code>1200x750</code> WebP Infographic &amp; SERP Studio</h1>
+				<p class="lead">Design crisp, Google-Discover-ready <strong>1200&times;750 WebP</strong> featured images and validate SEO metadata right in your browser — powered by the open-source <a href="https://viettechsoft.com/vts-auto-editorial-ai/">VTS Auto Editorial AI</a> engine.</p>
+			</div>
+			<div class="hero-actions">
+				<a href="https://viettechsoft.com/vts-auto-editorial-ai/" class="btn btn-light">WordPress &amp; Extension Docs &rarr;</a>
+				<a href="https://github.com/viettechsoft/vts-auto-editorial-ai" class="btn btn-outline">GitHub Source</a>
+			</div>
+		</div>
+	</header>
+
+	<main class="container main-grid">
+		<!-- LEFT: CONTROLS -->
+		<section class="card">
+			<h2>1. Customize Infographic &amp; SEO Fields</h2>
+
+			<label for="inp-badge">Top Badge Tag</label>
+			<input type="text" id="inp-badge" value="E-E-A-T SEO BLUEPRINT" maxlength="28">
+
+			<label for="inp-headline">Visual Headline (3–10 words)</label>
+			<input type="text" id="inp-headline" value="Core Web Vitals &amp; High-Speed SEO Architecture">
+
+			<label for="inp-sub">Subtitle / Focus Keyword</label>
+			<input type="text" id="inp-sub" value="Mobile-First Performance • 100/100 PageSpeed">
+
+			<div class="row-2">
+				<div>
+					<label for="inp-brand">Brand Badge</label>
+					<input type="text" id="inp-brand" value="VIETTECHSOFT">
+				</div>
+				<div>
+					<label for="inp-domain">Browser Bar Domain</label>
+					<input type="text" id="inp-domain" value="viettechsoft.com">
+				</div>
+			</div>
+
+			<div class="row-2">
+				<div>
+					<label for="inp-k1-l">KPI Card 1 Label</label>
+					<input type="text" id="inp-k1-l" value="LCP SPEED">
+				</div>
+				<div>
+					<label for="inp-k1-v">KPI Card 1 Value</label>
+					<input type="text" id="inp-k1-v" value="< 0.8 Seconds">
+				</div>
+			</div>
+
+			<div class="row-2">
+				<div>
+					<label for="inp-k2-l">KPI Card 2 Label</label>
+					<input type="text" id="inp-k2-l" value="SEO STRUCTURE">
+				</div>
+				<div>
+					<label for="inp-k2-v">KPI Card 2 Value</label>
+					<input type="text" id="inp-k2-v" value="E-E-A-T Ready">
+				</div>
+			</div>
+
+			<label for="inp-palette">Color Palette</label>
+			<select id="inp-palette">
+				<option value="0">Executive Navy &amp; Cobalt Blue</option>
+				<option value="1">Emerald Growth &amp; Forest</option>
+				<option value="2">Indigo SaaS &amp; Sky Cyan</option>
+				<option value="3">Coastal Teal &amp; Ocean</option>
+				<option value="4">Warm Amber &amp; Espresso</option>
+			</select>
+
+			<label for="inp-desc">Meta Description (140–158 chars check)</label>
+			<textarea id="inp-desc" rows="3">Actionable guide to optimizing Core Web Vitals, semantic HTML structure, and lightweight 1200x750 WebP visuals for sustainable Google rankings.</textarea>
+			<small id="desc-counter" class="counter">143 / 158 characters (Optimal)</small>
+		</section>
+
+		<!-- RIGHT: LIVE CANVAS + SERP PREVIEW -->
+		<section>
+			<div class="card">
+				<div class="card-head">
+					<h2>2. Live <code>1200&times;750</code> WebP Preview</h2>
+					<button type="button" id="btn-download" class="btn btn-emerald">Download .WebP Image</button>
+				</div>
+				<div class="canvas-box">
+					<canvas id="studio-canvas" width="1200" height="750"></canvas>
+				</div>
+			</div>
+
+			<div class="card">
+				<div class="card-head">
+					<h2>3. Google Search Snippet &amp; HTML Meta</h2>
+					<button type="button" id="btn-copy-meta" class="btn btn-sec">Copy HTML Meta Tags</button>
+				</div>
+				<div class="serp-box">
+					<div class="serp-site" id="serp-domain">https://viettechsoft.com &rsaquo; guide</div>
+					<div class="serp-title" id="serp-title">Core Web Vitals &amp; High-Speed SEO Architecture | VIETTECHSOFT</div>
+					<div class="serp-desc" id="serp-desc">Actionable guide to optimizing Core Web Vitals, semantic HTML structure, and lightweight 1200x750 WebP visuals for sustainable Google rankings.</div>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<section class="container info-section">
+		<div class="card info-grid">
+			<div>
+				<h2>About VTS Auto Editorial AI (English)</h2>
+				<p>This standalone web app showcases the client-side HTML5 Canvas visual engine bundled inside <strong>VTS Auto Editorial AI</strong> — our open-source Bring-Your-Own-Key (BYOK) editorial suite for <strong>WordPress</strong>, <strong>Google Chrome</strong>, <strong>Microsoft Edge</strong>, and <strong>Mozilla Firefox</strong>.</p>
+				<p>Explore setup guides, Rank Math / Yoast SEO integration, and full privacy documentation at <a href="https://viettechsoft.com/vts-auto-editorial-ai/">viettechsoft.com/vts-auto-editorial-ai/</a>.</p>
+			</div>
+			<div>
+				<h2>Về Đội Ngũ Phát Triển (Tiếng Việt)</h2>
+				<p>Công cụ mã nguồn mở này được xây dựng bởi đội ngũ kỹ thuật <strong>Viettechsoft</strong> — công ty chuyên <a href="https://viettechsoft.com/">thiết kế website Quảng Ninh</a> chuẩn SEO tốc độ cao (99–100/100 Google PageSpeed), giải pháp Digital Marketing tổng thể và phần mềm quản lý POS/CRM cho doanh nghiệp.</p>
+				<p>Xem trọn bộ tài liệu hướng dẫn cài đặt Plugin WordPress &amp; Extension trình duyệt tại <a href="https://viettechsoft.com/vts-auto-editorial-ai/">Tài liệu VTS Auto Editorial AI</a>.</p>
+			</div>
+		</div>
+	</section>
+
+	<footer class="footer">
+		<div class="container footer-inner">
+			<span>Open-Source GPLv2+ Project by <a href="https://viettechsoft.com/"><strong>Viettechsoft</strong></a></span>
+			<span><a href="https://viettechsoft.com/">Thiết kế website Quảng Ninh</a> &bull; <a href="https://viettechsoft.com/vts-auto-editorial-ai/">Documentation &amp; Privacy Policy</a></span>
+		</div>
+	</footer>
+
+	<script src="app.js"></script>
+</body>
+</html>

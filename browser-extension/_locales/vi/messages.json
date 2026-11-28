@@ -1,0 +1,16 @@
+{
+  "extName": {
+    "message": "VTS Auto Editorial AI — Trợ lý Viết bài SEO",
+    "description": "Extension name in Vietnamese (max 45 chars)"
+  },
+  "extDesc": {
+    "message": "Biên tập bài chuẩn Google E-E-A-T, tạo ảnh WebP 1200x750 & đẩy nháp lên WordPress bằng khóa Gemini API riêng (BYOK).",
+    "description": "Extension short description in Vietnamese (max 132 chars)"
+  },
+  "footerCreditPrefix": {
+    "message": "Phát triển bởi Viettechsoft —"
+  },
+  "footerAnchor": {
+    "message": "Thiết kế website Quảng Ninh"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "extName": {
+    "message": "VTS Auto Editorial AI — SEO Content Studio",
+    "description": "Extension name (max 45 chars)"
+  },
+  "extDesc": {
+    "message": "BYOK E-E-A-T SEO writer & 1200x750 WebP infographic studio. Synthesize tabs, manage keywords, and push drafts to WordPress.",
+    "description": "Extension short description (max 132 chars)"
+  },
+  "footerCreditPrefix": {
+    "message": "By"
+  },
+  "footerAnchor": {
+    "message": "Viettechsoft — Web & AI Studio"
+  }
+}
