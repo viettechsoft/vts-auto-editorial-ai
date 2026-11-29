@@ -5,6 +5,8 @@
 
 **VTS Auto Editorial AI** is an open-source (`GPL-2.0-or-later`), Bring-Your-Own-Key (BYOK) editorial SEO workflow and `1200x750` WebP visual studio developed by **[Viettechsoft](https://viettechsoft.com/)**.
 
+- **Install for Google Chrome (Chrome Web Store):** https://chromewebstore.google.com/detail/jbcdodojjbfeiibnkdcbddpjkienpooa
+- **Install for Microsoft Edge (Edge Add-ons):** https://microsoftedge.microsoft.com/addons/detail/jghehcohdnlpmbffbjbiplhohflcihfc
 - **Live Online WebP Infographic & SERP Tool (GitHub Pages):** https://viettechsoft.github.io/vts-auto-editorial-ai/
 - **Official Documentation & Privacy Policy:** https://viettechsoft.com/vts-auto-editorial-ai/
 - **Developer Homepage:** https://viettechsoft.com/
