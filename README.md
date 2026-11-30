@@ -37,6 +37,7 @@ Modern search engines reward original structure, topical depth, and clean techni
 
 - **Dùng thử trực tuyến (không cần cài đặt):** [VTS WebP Infographic & SERP Studio](https://viettechsoft.github.io/vts-auto-editorial-ai/)
 - **Hướng dẫn cài đặt chi tiết (WordPress & Extension):** [Tài liệu VTS Auto Editorial AI](https://viettechsoft.com/vts-auto-editorial-ai/)
+- **Hồ sơ năng lực & Bản đồ dịch vụ tại Quảng Ninh (Google Sites):** [Viettechsoft — Thiết kế website Quảng Ninh](https://sites.google.com/view/thietkewebsitequangninh)
 
 ---
 
