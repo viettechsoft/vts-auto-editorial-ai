@@ -3,7 +3,7 @@
  * Plugin Name:       VTS BYOK SEO Writer
  * Plugin URI:        https://viettechsoft.com/vts-auto-editorial-ai/
  * Description:       Bring-Your-Own-Key (BYOK) SEO writer supporting Core AI Client, Gemini, OpenAI, and OpenRouter: 4-pass E-E-A-T drafting, humanizer, WebP diagrams, 1-click post upgrades, and optional Google Maps sync.
- * Version:           2.0.0
+ * Version:           2.0.1
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Viettechsoft
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'VTSAE_VERSION', '2.0.0' );
+define( 'VTSAE_VERSION', '2.0.1' );
 define( 'VTSAE_PLUGIN_FILE', __FILE__ );
 define( 'VTSAE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VTSAE_URL', plugin_dir_url( __FILE__ ) );
@@ -52,10 +52,10 @@ function vtsae_default_settings() {
 		// Multi-Provider Text AI (WordPress 7.0+ Core AI Client first, with BYOK providers for WP 6.4-6.9 or custom routing).
 		'text_provider'          => 'wp_ai_client',
 		'api_key'                => '',
-		'text_model'             => 'gemini-2.5-flash',
+		'text_model'             => 'gemini-3.5-flash-lite',
 		'gemini_paid_key'        => '',
-		'gemini_paid_model'      => 'gemini-2.5-pro',
-		'gemini_paid_fast_model' => 'gemini-2.5-flash',
+		'gemini_paid_model'      => 'gemini-3.1-pro-preview',
+		'gemini_paid_fast_model' => 'gemini-3.8-flash',
 		'openai_api_key'         => '',
 		'openai_model'           => 'gpt-4.1',
 		'openai_fast_model'      => 'gpt-4.1-mini',
@@ -66,7 +66,7 @@ function vtsae_default_settings() {
 		'cf_account_id'          => '',
 		'cf_api_token'           => '',
 		'cf_image_model'         => '@cf/black-forest-labs/flux-1-schnell',
-		'image_model'            => 'gemini-2.5-flash-image',
+		'image_model'            => 'gemini-3.1-flash-image',
 		'openai_image_model'     => 'gpt-image-1',
 		// Editorial Quality Suite v2.0.
 		'enable_deep_4pass'      => '1',
@@ -171,6 +171,28 @@ function vtsae_plugin_action_links( $links ) {
 	return array_merge( $custom_links, $links );
 }
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'vtsae_plugin_action_links' );
+
+/**
+ * Conditionally enqueue lightweight frontend CSS only on singular posts containing plugin-generated blocks.
+ *
+ * @return void
+ */
+function vtsae_enqueue_frontend_styles() {
+	if ( ! is_singular() ) {
+		return;
+	}
+	$post = get_queried_object();
+	if ( ! ( $post instanceof WP_Post ) || false === strpos( (string) $post->post_content, 'vtsae-' ) ) {
+		return;
+	}
+	wp_enqueue_style(
+		'vtsae-frontend',
+		VTSAE_URL . 'assets/css/frontend.css',
+		array(),
+		VTSAE_VERSION
+	);
+}
+add_action( 'wp_enqueue_scripts', 'vtsae_enqueue_frontend_styles' );
 
 // Initialize Scheduler, Opt-In GBP Sync, and Admin UI.
 VTSAE_Scheduler::init();

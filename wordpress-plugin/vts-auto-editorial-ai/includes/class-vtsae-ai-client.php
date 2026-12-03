@@ -120,14 +120,17 @@ class VTSAE_AI_Client {
 		$base_url  = rtrim( trim( (string) ( $settings['custom_base_url'] ?? '' ) ), '/' );
 		$plans     = array();
 
-		$free_primary = trim( (string) ( $settings['text_model'] ?? 'gemini-2.5-flash' ) );
+		$free_primary = trim( (string) ( $settings['text_model'] ?? 'gemini-3.5-flash-lite' ) );
 		$free_models  = array_values(
 			array_unique(
 				array_filter(
 					array(
 						$free_primary,
+						'gemini-3.5-flash-lite',
+						'gemini-flash-lite-latest',
+						'gemini-3.1-flash-lite',
+						'gemini-3.8-flash',
 						'gemini-2.5-flash',
-						'gemini-2.5-flash-lite',
 						'gemini-flash-latest',
 					)
 				)
@@ -165,14 +168,14 @@ class VTSAE_AI_Client {
 				'models'   => array_values( array_unique( array_filter( array( $chosen, $fast_m ) ) ) ),
 			);
 		} elseif ( 'gemini_paid' === $provider && '' !== $paid_key ) {
-			$pro_m   = trim( (string) ( $settings['gemini_paid_model'] ?? 'gemini-2.5-pro' ) );
-			$fast_m  = trim( (string) ( $settings['gemini_paid_fast_model'] ?? 'gemini-2.5-flash' ) );
+			$pro_m   = trim( (string) ( $settings['gemini_paid_model'] ?? 'gemini-3.1-pro-preview' ) );
+			$fast_m  = trim( (string) ( $settings['gemini_paid_fast_model'] ?? 'gemini-3.8-flash' ) );
 			$chosen  = ( $smart && ! $is_heavy && '' !== $fast_m ) ? $fast_m : $pro_m;
 			$plans[] = array(
 				'type'    => 'gemini',
 				'label'   => 'Gemini Paid (' . $chosen . ')',
 				'api_key' => $paid_key,
-				'models'  => array_values( array_unique( array_filter( array( $chosen, $fast_m, 'gemini-2.5-flash', 'gemini-flash-latest' ) ) ) ),
+				'models'  => array_values( array_unique( array_filter( array( $chosen, $fast_m, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-pro-latest' ) ) ) ),
 			);
 		}
 
@@ -353,10 +356,11 @@ class VTSAE_AI_Client {
 			array_unique(
 				array_filter(
 					array(
-						(string) ( $settings['text_model'] ?? 'gemini-2.5-flash' ),
+						(string) ( $settings['text_model'] ?? 'gemini-3.5-flash-lite' ),
+						'gemini-3.5-flash-lite',
+						'gemini-3.1-flash-lite',
+						'gemini-flash-lite-latest',
 						'gemini-2.5-flash',
-						'gemini-2.5-flash-lite',
-						'gemini-flash-latest',
 					)
 				)
 			)
@@ -474,7 +478,9 @@ class VTSAE_AI_Client {
 					array_unique(
 						array_filter(
 							array(
-								(string) ( $settings['image_model'] ?? 'gemini-2.5-flash-image' ),
+								(string) ( $settings['image_model'] ?? 'gemini-3.1-flash-image' ),
+								'gemini-3.1-flash-image',
+								'gemini-3.1-flash-lite-image',
 								'gemini-2.5-flash-image',
 							)
 						)
@@ -584,8 +590,21 @@ class VTSAE_AI_Client {
 			),
 		);
 
-		$resp = self::call_gemini_raw( $g_key, 'gemini-2.5-flash', $payload, 25 );
-		if ( is_wp_error( $resp ) ) {
+		$vision_models = array(
+			'gemini-3.5-flash-lite',
+			'gemini-3.1-flash-lite',
+			'gemini-flash-lite-latest',
+			'gemini-2.5-flash',
+		);
+		$resp          = null;
+		foreach ( $vision_models as $vm ) {
+			$try_r = self::call_gemini_raw( $g_key, $vm, $payload, 25 );
+			if ( ! is_wp_error( $try_r ) ) {
+				$resp = $try_r;
+				break;
+			}
+		}
+		if ( ! is_array( $resp ) ) {
 			return $default_pass;
 		}
 
@@ -701,7 +720,7 @@ class VTSAE_AI_Client {
 			$img_detail = sprintf(
 				/* translators: %s: Gemini image model name. */
 				__( 'Google Gemini Image (%s) configured.', 'vts-auto-editorial-ai' ),
-				(string) ( $settings['image_model'] ?? 'gemini-2.5-flash-image' )
+				(string) ( $settings['image_model'] ?? 'gemini-3.1-flash-image' )
 			);
 		}
 

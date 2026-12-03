@@ -3,7 +3,7 @@ Contributors: viettechsoft
 Tags: byok, seo writer, ai, editorial, webp
 Requires at least: 6.4
 Tested up to: 7.1
-Stable tag: 2.0.0
+Stable tag: 2.0.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -115,6 +115,12 @@ SEO Title, Meta Description, Focus Keywords, and Primary Category meta fields ar
 
 == Changelog ==
 
+= 2.0.1 =
+* Added conditional lightweight frontend stylesheet (`assets/css/frontend.css`, loaded only on singular posts containing `vtsae-` blocks) styling Key Stats strip, Direct Answer box, responsive tables, Actionable Playbook box, Inline CTA, Practitioner Field Notes, WebP diagram frames, and FAQ accordions cleanly on any WordPress theme with zero CLS.
+* Updated default Google Gemini model cascade (`gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`, `gemini-3.8-flash`, `gemini-3.1-pro-preview`, `gemini-3.1-flash-image`) with legacy fallback and added multi-model fallback inside the AI Vision Relevance Gate to prevent HTTP 404 errors on newly issued Gemini API keys.
+* Added language-aware stray CJK/foreign-script glitch sanitizer inside the Humanizer and final post pipeline (strictly preserving Japanese/Korean/Chinese output languages).
+* Localized structural labels (`Actionable Playbook`, `Frequently Asked Questions`, `Field Notes`) to match the configured article `output_language` independently of the WP Admin interface locale, and preserved accented Vietnamese titles when upgrading legacy posts with ASCII-only focus keywords.
+
 = 2.0.0 =
 * Added native **WordPress 7.0+ Core AI Client** support (`wp_ai_client_prompt()` via **Settings -> Connectors**) as the default recommended text and image AI provider, while retaining optional direct BYOK routing (Gemini, OpenAI, OpenRouter, Cloudflare Workers AI) for WordPress 6.4-6.9 and Smart Hybrid Routing.
 * Removed all bundled third-party RSS feed URLs so no undocumented external feeds are pre-loaded; administrators add only custom RSS/Atom sources they explicitly choose.
@@ -134,6 +140,9 @@ SEO Title, Meta Description, Focus Keywords, and Primary Category meta fields ar
 * Initial release featuring 5 rotating E-E-A-T editorial blueprints, anti-cannibalization deduplication, internal link weaving, 3-tier 1200x750 WebP visuals, Rank Math & Yoast SEO integration, and jitter scheduling.
 
 == Upgrade Notice ==
+
+= 2.0.1 =
+Adds conditional theme-agnostic frontend CSS for deep editorial blocks, updates Google Gemini 3.x defaults & Vision fallback for new API keys, and adds multilingual label & foreign-script polish.
 
 = 2.0.0 =
 Major upgrade adding Multi-Provider BYOK AI (Gemini, OpenAI, OpenRouter), Deep 4-Pass drafting, 2-Layer Humanizer, 2x Supersampled WebP Knowledge Diagrams, 1-Click Safe Post Upgrader, and optional Google Business Profile Sync.

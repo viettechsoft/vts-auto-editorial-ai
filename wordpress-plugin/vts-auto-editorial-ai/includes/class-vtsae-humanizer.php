@@ -177,6 +177,37 @@ class VTSAE_Humanizer {
 	}
 
 	/**
+	 * Strip accidental stray CJK / Kana / Hangul glitches emitted mid-sentence by lightweight LLMs
+	 * when the configured output language does not use East Asian scripts.
+	 *
+	 * @param string $html            Article HTML body.
+	 * @param string $output_language Configured output language name (e.g. 'English', 'Vietnamese', 'Japanese').
+	 * @return string
+	 */
+	public static function sanitize_foreign_script_glitches( $html, $output_language = 'English' ) {
+		$lang_low = strtolower( trim( (string) $output_language ) );
+		if ( in_array( $lang_low, array( 'japanese', 'korean', 'chinese', 'zh', 'ja', 'ko' ), true ) ) {
+			return (string) $html;
+		}
+
+		$out = (string) $html;
+		if ( 'vietnamese' === $lang_low || 'vi' === $lang_low ) {
+			$vn_map = array(
+				'ngữ语义' => 'ngữ nghĩa',
+				'语义'    => 'ngữ nghĩa',
+				'关键词'  => 'từ khóa',
+				'流量'    => 'lưu lượng',
+				'转化率'  => 'tỷ lệ chuyển đổi',
+				'用户'    => 'người dùng',
+				'体验'    => 'trải nghiệm',
+			);
+			$out = str_replace( array_keys( $vn_map ), array_values( $vn_map ), $out );
+		}
+
+		return (string) preg_replace( '/[\x{3040}-\x{30FF}\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{AC00}-\x{D7AF}]+/u', '', $out );
+	}
+
+	/**
 	 * Layer 2: Run LLM Senior-Editor Humanizer pass when enabled and needed, with strict HTML integrity rollback.
 	 *
 	 * @param string               $html     Draft HTML content.
@@ -185,6 +216,8 @@ class VTSAE_Humanizer {
 	 * @return array<string, mixed>
 	 */
 	public static function humanize( $html, $context, $settings ) {
+		$lang   = ! empty( $context['output_language'] ) ? (string) $context['output_language'] : (string) ( $settings['output_language'] ?? 'English' );
+		$html   = self::sanitize_foreign_script_glitches( $html, $lang );
 		$before = self::audit( $html );
 
 		if ( '1' !== (string) ( $settings['enable_humanizer'] ?? '1' ) ) {
@@ -264,7 +297,7 @@ class VTSAE_Humanizer {
 		$clean = trim( (string) $rewritten );
 		$clean = (string) preg_replace( '/^```(?:html)?\s*/i', '', $clean );
 		$clean = (string) preg_replace( '/\s*```$/', '', $clean );
-		$clean = trim( $clean );
+		$clean = self::sanitize_foreign_script_glitches( trim( $clean ), $lang );
 
 		// HTML Integrity Rollback Guard.
 		$after      = self::audit( $clean );

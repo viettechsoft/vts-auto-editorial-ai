@@ -181,6 +181,13 @@ class VTSAE_Generator {
 		$yoast_kw    = trim( (string) get_post_meta( $post_id, '_yoast_wpseo_focuskw', true ) );
 		$rm_parts    = array_filter( array_map( 'trim', explode( ',', $rm_kw_raw ) ) );
 		$primary_kw  = ! empty( $rm_parts[0] ) ? $rm_parts[0] : ( '' !== $yoast_kw ? $yoast_kw : wp_strip_all_tags( $post->post_title ) );
+		$out_lang    = strtolower( trim( (string) ( $settings['output_language'] ?? 'English' ) ) );
+		$clean_title = wp_strip_all_tags( $post->post_title );
+		if ( ( 'vietnamese' === $out_lang || 'vi' === $out_lang )
+			&& ! preg_match( '/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu', $primary_kw )
+			&& preg_match( '/[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/iu', $clean_title ) ) {
+			$primary_kw = $clean_title;
+		}
 
 		$old_audit = VTSAE_Humanizer::audit( $post->post_content );
 		$old_words = (int) $old_audit['word_count'];
@@ -291,7 +298,7 @@ class VTSAE_Generator {
 				return $part_b;
 			}
 
-			$raw_html = self::assemble_deep_html_with_markers( $brief, $part_a, $part_b );
+			$raw_html = self::assemble_deep_html_with_markers( $brief, $part_a, $part_b, $lang );
 
 			// Auto-Deepen Quality Gate if draft is below 1,450 words.
 			if ( VTSAE_Humanizer::count_words( $raw_html ) < 1450 ) {
@@ -329,7 +336,7 @@ class VTSAE_Generator {
 				$article['slug'] = $topic['existing_slug'];
 			}
 			$brief    = $article;
-			$raw_html = self::assemble_single_pass_html_with_markers( $article );
+			$raw_html = self::assemble_single_pass_html_with_markers( $article, $lang );
 			$faqs     = ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ? $article['faqs'] : array();
 		}
 
@@ -408,6 +415,7 @@ class VTSAE_Generator {
 		}
 
 		$final_html = self::inject_figures_into_markers( $prose_html, $built_images );
+		$final_html = VTSAE_Humanizer::sanitize_foreign_script_glitches( $final_html, $lang );
 
 		return array(
 			'clean_title'    => sanitize_text_field( wp_strip_all_tags( (string) $brief['title'] ) ),
@@ -618,7 +626,8 @@ class VTSAE_Generator {
 		$lines[] = '1. `section_3_html`: Fully develop H2 #3 following: ' . $sec3_json . ' with concrete configuration steps, tools, and measurable thresholds.';
 		$lines[] = '2. `playbook_box_html`: Build the complete ready-to-use "' . (string) ( $brief['playbook_type'] ?? 'Actionable Checklist' ) . '" readers can immediately copy or apply (semantic HTML `<h3>`, `<p>`, `<ol><li>` or `<div class="vtsae-table-wrap"><table>...`, no outer wrapper div).';
 		$lines[] = '3. `section_4_html`: Fully develop H2 #4 following: ' . $sec4_json . ' covering real-world mistakes, root causes, fixes, and weekly KPIs.';
-		$lines[] = '4. `expert_box_html`: Practitioner callout starting with `<p><strong>Field Notes (' . $brand_name . '):</strong></p>` plus 1 concise insight paragraph and a 3-item `<ul>` of non-obvious implementation takeaways.';
+		$field_notes_lbl = self::get_localized_ui_label( 'field_notes', $lang );
+		$lines[]         = '4. `expert_box_html`: Practitioner callout starting with `<p><strong>' . $field_notes_lbl . ' (' . $brand_name . '):</strong></p>` plus 1 concise insight paragraph and a 3-item `<ul>` of non-obvious implementation takeaways.';
 		$lines[] = '5. `inline_cta_html`: Short 2-sentence contextual offer aligned to the article topic incorporating: "' . $cta_note . '" (no outer wrapper div).';
 		$lines[] = '6. `conclusion_html`: Start with `<h2>` conclusion heading in ' . $lang . ', summarize 3 concrete next actions for this week, and naturally reference "' . $cta_note . '".';
 		$lines[] = '7. `faqs`: Exactly 5 practical technical Q&A pairs in ' . $lang . ' (`[{"q":"...","a":"..."}]`, each answer 3-4 informative sentences with concrete guidance; zero self-promotional filler questions).';
@@ -740,14 +749,75 @@ class VTSAE_Generator {
 	}
 
 	/**
+	 * Resolve structural UI labels matching the configured article output language (independent of WP Admin locale).
+	 *
+	 * @param string $key  Label key ('playbook_badge' | 'faq_heading' | 'field_notes').
+	 * @param string $lang Configured output language name.
+	 * @return string
+	 */
+	private static function get_localized_ui_label( $key, $lang ) {
+		$low = strtolower( trim( (string) $lang ) );
+		$map = array(
+			'vietnamese' => array(
+				'playbook_badge' => 'Mẫu áp dụng thực chiến',
+				'faq_heading'    => 'Câu hỏi thường gặp (FAQ)',
+				'field_notes'    => 'Góc nhìn chuyên gia',
+			),
+			'spanish'    => array(
+				'playbook_badge' => 'Guía práctica aplicable',
+				'faq_heading'    => 'Preguntas frecuentes (FAQ)',
+				'field_notes'    => 'Notas de campo',
+			),
+			'french'     => array(
+				'playbook_badge' => 'Plan d\'action pratique',
+				'faq_heading'    => 'Questions fréquentes (FAQ)',
+				'field_notes'    => 'Retour d\'expérience',
+			),
+			'german'     => array(
+				'playbook_badge' => 'Praxis-Leitfaden',
+				'faq_heading'    => 'Häufig gestellte Fragen (FAQ)',
+				'field_notes'    => 'Praxishinweise',
+			),
+			'portuguese' => array(
+				'playbook_badge' => 'Guia prático aplicável',
+				'faq_heading'    => 'Perguntas frequentes (FAQ)',
+				'field_notes'    => 'Notas de campo',
+			),
+			'japanese'   => array(
+				'playbook_badge' => '実践プレイブック',
+				'faq_heading'    => 'よくある質問（FAQ）',
+				'field_notes'    => '実務からの視点',
+			),
+			'korean'     => array(
+				'playbook_badge' => '실전 플레이북',
+				'faq_heading'    => '자주 묻는 질문 (FAQ)',
+				'field_notes'    => '실무 전문가 노트',
+			),
+		);
+		if ( 'vi' === $low ) {
+			$low = 'vietnamese';
+		}
+		if ( isset( $map[ $low ][ $key ] ) ) {
+			return $map[ $low ][ $key ];
+		}
+		$defaults = array(
+			'playbook_badge' => __( 'Actionable Playbook', 'vts-auto-editorial-ai' ),
+			'faq_heading'    => __( 'Frequently Asked Questions', 'vts-auto-editorial-ai' ),
+			'field_notes'    => __( 'Field Notes', 'vts-auto-editorial-ai' ),
+		);
+		return $defaults[ $key ] ?? '';
+	}
+
+	/**
 	 * Assemble 4-pass structured prose HTML with clean figure placement markers.
 	 *
 	 * @param array<string, mixed> $brief  Pass 1 output.
 	 * @param array<string, mixed> $part_a Pass 2 output.
 	 * @param array<string, mixed> $part_b Pass 3 output.
+	 * @param string               $lang   Output language.
 	 * @return string
 	 */
-	private static function assemble_deep_html_with_markers( $brief, $part_a, $part_b ) {
+	private static function assemble_deep_html_with_markers( $brief, $part_a, $part_b, $lang = 'English' ) {
 		$allowed = self::get_rich_kses_allowed();
 		$html    = '';
 
@@ -786,7 +856,8 @@ class VTSAE_Generator {
 			$html .= wp_kses( (string) $part_b['section_3_html'], $allowed ) . "\n\n";
 		}
 		if ( ! empty( $part_b['playbook_box_html'] ) ) {
-			$html .= '<div class="vtsae-playbook-box"><div class="vtsae-pb-badge">' . esc_html__( 'Actionable Playbook', 'vts-auto-editorial-ai' ) . '</div>' . wp_kses( (string) $part_b['playbook_box_html'], $allowed ) . "</div>\n\n";
+			$pb_lbl = self::get_localized_ui_label( 'playbook_badge', $lang );
+			$html  .= '<div class="vtsae-playbook-box"><div class="vtsae-pb-badge">' . esc_html( $pb_lbl ) . '</div>' . wp_kses( (string) $part_b['playbook_box_html'], $allowed ) . "</div>\n\n";
 		}
 		$html .= "<!--VTSAE_PHOTO2_SLOT-->\n\n";
 
@@ -803,7 +874,7 @@ class VTSAE_Generator {
 			$html .= wp_kses( (string) $part_b['conclusion_html'], $allowed ) . "\n\n";
 		}
 		if ( ! empty( $part_b['faqs'] ) && is_array( $part_b['faqs'] ) ) {
-			$html .= self::render_faq_block( $part_b['faqs'] );
+			$html .= self::render_faq_block( $part_b['faqs'], $lang );
 		}
 
 		return $html;
@@ -813,9 +884,10 @@ class VTSAE_Generator {
 	 * Assemble single-pass article HTML with clean figure placement markers.
 	 *
 	 * @param array<string, mixed> $article Parsed JSON article.
+	 * @param string               $lang    Output language.
 	 * @return string
 	 */
-	private static function assemble_single_pass_html_with_markers( $article ) {
+	private static function assemble_single_pass_html_with_markers( $article, $lang = 'English' ) {
 		$allowed = self::get_rich_kses_allowed();
 		$html    = '';
 
@@ -837,7 +909,7 @@ class VTSAE_Generator {
 			$html .= wp_kses( (string) $article['body_html_part2'], $allowed ) . "\n\n";
 		}
 		if ( ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ) {
-			$html .= self::render_faq_block( $article['faqs'] );
+			$html .= self::render_faq_block( $article['faqs'], $lang );
 		}
 
 		return $html;
@@ -847,10 +919,12 @@ class VTSAE_Generator {
 	 * Render semantic <details> FAQ accordion HTML.
 	 *
 	 * @param array<int, array<string, string>> $faqs FAQ entries.
+	 * @param string                            $lang Output language.
 	 * @return string
 	 */
-	private static function render_faq_block( $faqs ) {
-		$html = '<h2>' . esc_html__( 'Frequently Asked Questions', 'vts-auto-editorial-ai' ) . "</h2>\n<div class=\"vtsae-post-faq\">\n";
+	private static function render_faq_block( $faqs, $lang = 'English' ) {
+		$faq_h2 = self::get_localized_ui_label( 'faq_heading', $lang );
+		$html   = '<h2>' . esc_html( $faq_h2 ) . "</h2>\n<div class=\"vtsae-post-faq\">\n";
 		foreach ( array_slice( $faqs, 0, 5 ) as $i => $fq ) {
 			if ( empty( $fq['q'] ) || empty( $fq['a'] ) ) {
 				continue;

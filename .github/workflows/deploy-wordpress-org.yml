@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Plugin release version matching readme.txt Stable tag (e.g. 2.0.0)'
+        description: 'Plugin release version matching readme.txt Stable tag (e.g. 2.0.1)'
         required: true
-        default: '2.0.0'
+        default: '2.0.1'
         type: string
       dry_run:
         description: 'Dry run only (stage SVN without committing)'

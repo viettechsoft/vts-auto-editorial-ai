@@ -387,10 +387,10 @@ class VTSAE_Admin_UI {
 			'consent_external'       => ! empty( $_POST['consent_external'] ) ? '1' : '0',
 			'text_provider'          => $text_provider,
 			'api_key'                => self::preserve_or_update_secret( 'api_key', $old ),
-			'text_model'             => isset( $_POST['text_model'] ) ? sanitize_text_field( wp_unslash( $_POST['text_model'] ) ) : 'gemini-2.5-flash',
+			'text_model'             => isset( $_POST['text_model'] ) ? sanitize_text_field( wp_unslash( $_POST['text_model'] ) ) : 'gemini-3.5-flash-lite',
 			'gemini_paid_key'        => self::preserve_or_update_secret( 'gemini_paid_key', $old ),
-			'gemini_paid_model'      => isset( $_POST['gemini_paid_model'] ) ? sanitize_text_field( wp_unslash( $_POST['gemini_paid_model'] ) ) : 'gemini-2.5-pro',
-			'gemini_paid_fast_model' => isset( $_POST['gemini_paid_fast_model'] ) ? sanitize_text_field( wp_unslash( $_POST['gemini_paid_fast_model'] ) ) : 'gemini-2.5-flash',
+			'gemini_paid_model'      => isset( $_POST['gemini_paid_model'] ) ? sanitize_text_field( wp_unslash( $_POST['gemini_paid_model'] ) ) : 'gemini-3.1-pro-preview',
+			'gemini_paid_fast_model' => isset( $_POST['gemini_paid_fast_model'] ) ? sanitize_text_field( wp_unslash( $_POST['gemini_paid_fast_model'] ) ) : 'gemini-3.8-flash',
 			'openai_api_key'         => self::preserve_or_update_secret( 'openai_api_key', $old ),
 			'openai_model'           => isset( $_POST['openai_model'] ) ? sanitize_text_field( wp_unslash( $_POST['openai_model'] ) ) : 'gpt-4.1',
 			'openai_fast_model'      => isset( $_POST['openai_fast_model'] ) ? sanitize_text_field( wp_unslash( $_POST['openai_fast_model'] ) ) : 'gpt-4.1-mini',
@@ -400,7 +400,7 @@ class VTSAE_Admin_UI {
 			'cf_account_id'          => isset( $_POST['cf_account_id'] ) ? sanitize_text_field( wp_unslash( $_POST['cf_account_id'] ) ) : '',
 			'cf_api_token'           => self::preserve_or_update_secret( 'cf_api_token', $old ),
 			'cf_image_model'         => isset( $_POST['cf_image_model'] ) ? sanitize_text_field( wp_unslash( $_POST['cf_image_model'] ) ) : '@cf/black-forest-labs/flux-1-schnell',
-			'image_model'            => isset( $_POST['image_model'] ) ? sanitize_text_field( wp_unslash( $_POST['image_model'] ) ) : 'gemini-2.5-flash-image',
+			'image_model'            => isset( $_POST['image_model'] ) ? sanitize_text_field( wp_unslash( $_POST['image_model'] ) ) : 'gemini-3.1-flash-image',
 			'openai_image_model'     => isset( $_POST['openai_image_model'] ) ? sanitize_text_field( wp_unslash( $_POST['openai_image_model'] ) ) : 'gpt-image-1',
 			'enable_deep_4pass'      => ! empty( $_POST['enable_deep_4pass'] ) ? '1' : '0',
 			'enable_humanizer'       => ! empty( $_POST['enable_humanizer'] ) ? '1' : '0',
@@ -1480,9 +1480,11 @@ class VTSAE_Admin_UI {
 											<label class="vtsae-inline-lbl"><?php esc_html_e( 'Gemini Free Model:', 'vts-auto-editorial-ai' ); ?></label>
 											<input type="text" name="text_model" id="vtsae-text-model" list="vtsae-gemini-free-models" value="<?php echo esc_attr( (string) $settings['text_model'] ); ?>" style="width:280px">
 											<datalist id="vtsae-gemini-free-models">
-												<option value="gemini-2.5-flash">gemini-2.5-flash (Recommended)</option>
-												<option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Fastest)</option>
-												<option value="gemini-flash-latest">gemini-flash-latest</option>
+												<option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Recommended Free)</option>
+												<option value="gemini-flash-lite-latest">gemini-flash-lite-latest (Fast &amp; Stable)</option>
+												<option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+												<option value="gemini-3.8-flash">gemini-3.8-flash</option>
+												<option value="gemini-2.5-flash">gemini-2.5-flash (Legacy Keys)</option>
 											</datalist>
 										</p>
 									</div>
@@ -1497,9 +1499,10 @@ class VTSAE_Admin_UI {
 											<label class="vtsae-inline-lbl"><?php esc_html_e( 'Reasoning Model (Pass 1 & 4):', 'vts-auto-editorial-ai' ); ?></label>
 											<input type="text" name="gemini_paid_model" id="vtsae-gemini-paid-model" list="vtsae-gemini-paid-models" value="<?php echo esc_attr( (string) $settings['gemini_paid_model'] ); ?>" style="width:280px">
 											<datalist id="vtsae-gemini-paid-models">
-												<option value="gemini-2.5-pro">gemini-2.5-pro</option>
-												<option value="gemini-2.5-flash">gemini-2.5-flash</option>
+												<option value="gemini-3.1-pro-preview">gemini-3.1-pro-preview (Flagship)</option>
+												<option value="gemini-3.8-flash">gemini-3.8-flash</option>
 												<option value="gemini-pro-latest">gemini-pro-latest</option>
+												<option value="gemini-2.5-pro">gemini-2.5-pro (Legacy)</option>
 											</datalist>
 										</p>
 										<p style="margin:0">
@@ -1555,7 +1558,7 @@ class VTSAE_Admin_UI {
 										<option value="wp_ai_client" <?php selected( 'wp_ai_client', $cur_ip ); ?>><?php esc_html_e( 'WordPress Core AI Client Image Generation (WP 7.0+ Settings -> Connectors)', 'vts-auto-editorial-ai' ); ?></option>
 										<option value="cloudflare" <?php selected( 'cloudflare', $cur_ip ); ?>><?php esc_html_e( 'Cloudflare Workers AI (FLUX.1 Schnell / FLUX.2 — Free-Tier Friendly)', 'vts-auto-editorial-ai' ); ?></option>
 										<option value="openai_image" <?php selected( 'openai_image', $cur_ip ); ?>><?php esc_html_e( 'OpenAI Image API (gpt-image-1 / dall-e-3)', 'vts-auto-editorial-ai' ); ?></option>
-										<option value="gemini_image" <?php selected( 'gemini_image', $cur_ip ); ?>><?php esc_html_e( 'Google Gemini Image (gemini-2.5-flash-image)', 'vts-auto-editorial-ai' ); ?></option>
+										<option value="gemini_image" <?php selected( 'gemini_image', $cur_ip ); ?>><?php esc_html_e( 'Google Gemini Image (gemini-3.1-flash-image)', 'vts-auto-editorial-ai' ); ?></option>
 									</select>
 
 									<div class="vtsae-provider-panel">
