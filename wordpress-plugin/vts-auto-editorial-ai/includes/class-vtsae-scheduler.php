@@ -1,6 +1,6 @@
 <?php
 /**
- * Human-Like Jitter Daily Scheduler for VTS Auto Editorial AI.
+ * Human-Like Jitter Daily Scheduler for VTS BYOK SEO Writer.
  *
  * @package VTS_Auto_Editorial_AI
  */
@@ -40,20 +40,24 @@ class VTSAE_Scheduler {
 		if ( ! isset( $schedules['vtsae_every_10_mins'] ) ) {
 			$schedules['vtsae_every_10_mins'] = array(
 				'interval' => 600,
-				'display'  => __( 'Every 10 Minutes (VTS Auto Editorial AI)', 'vts-auto-editorial-ai' ),
+				'display'  => __( 'Every 10 Minutes (VTS BYOK SEO Writer)', 'vts-auto-editorial-ai' ),
 			);
 		}
 		return $schedules;
 	}
 
 	/**
-	 * Schedule cron event ONLY when automation and external API consent are explicitly enabled.
+	 * Schedule cron event ONLY when automation, external API consent, and at least one AI key are configured.
 	 *
 	 * @return void
 	 */
 	public static function sync_cron_registration() {
 		$settings  = vtsae_get_settings();
-		$is_active = ( '1' === (string) $settings['enabled'] && '1' === (string) $settings['consent_external'] && ! empty( $settings['api_key'] ) );
+		$is_active = (
+			'1' === (string) $settings['enabled']
+			&& '1' === (string) $settings['consent_external']
+			&& VTSAE_AI_Client::has_any_text_provider( $settings )
+		);
 
 		if ( $is_active ) {
 			if ( ! wp_next_scheduled( 'vtsae_cron_tick' ) ) {
@@ -140,7 +144,11 @@ class VTSAE_Scheduler {
 	 */
 	public static function handle_tick() {
 		$settings = vtsae_get_settings();
-		if ( '1' !== (string) $settings['enabled'] || '1' !== (string) $settings['consent_external'] || empty( $settings['api_key'] ) ) {
+		if (
+			'1' !== (string) $settings['enabled']
+			|| '1' !== (string) $settings['consent_external']
+			|| ! VTSAE_AI_Client::has_any_text_provider( $settings )
+		) {
 			return;
 		}
 
@@ -163,7 +171,7 @@ class VTSAE_Scheduler {
 			return;
 		}
 
-		set_transient( self::LOCK_TRANSIENT, 1, 300 );
+		set_transient( self::LOCK_TRANSIENT, 1, 360 );
 
 		$result = VTSAE_Generator::generate_next_article();
 		if ( ! is_wp_error( $result ) && ! empty( $result['post_id'] ) ) {
@@ -171,7 +179,7 @@ class VTSAE_Scheduler {
 			$plan['slots'][ $due_index ]['post_id'] = absint( $result['post_id'] );
 			update_option( VTSAE_OPT_SCHEDULE, $plan, false );
 		} else {
-			// Backoff 25 minutes on temporary API error so next cron tick can retry cleanly.
+			// Backoff 25 minutes on temporary API error so the next cron tick retries cleanly.
 			$plan['slots'][ $due_index ]['ts']    = time() + 1500;
 			$plan['slots'][ $due_index ]['label'] = wp_date( 'H:i', $plan['slots'][ $due_index ]['ts'], wp_timezone() );
 			update_option( VTSAE_OPT_SCHEDULE, $plan, false );

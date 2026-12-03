@@ -1,12 +1,14 @@
 <?php
 /**
- * 5-Layer Editorial & Visual Generator Engine for VTS Auto Editorial AI.
+ * Deep 4-Pass Editorial & Hybrid WebP Visual Generator Engine.
  *
- * - Layer 1: Anti-cannibalization deduplication against existing posts and SEO focus keywords.
- * - Layer 2: 5 rotating editorial blueprints (Step-by-Step, Data Comparison, Mistakes & Fixes, Audit Checklist, Case Strategy).
- * - Layer 3: Real internal link silo weaving from live categories and related posts.
- * - Layer 4: Multi-model Gemini JSON text cascade with structured E-E-A-T sections.
- * - Layer 5: 3-tier WebP visual pipeline (Cloudflare Workers AI -> Google Gemini Image -> Pure GD Editorial Infographic fallback) + Rank Math & Yoast SEO meta integration.
+ * Pipeline architecture:
+ *  - Anti-cannibalization deduplication against existing posts and Rank Math / Yoast focus keywords.
+ *  - Optional real-time Google Search Fact Grounding.
+ *  - Deep 4-Pass Editorial Pipeline (Pass 1: Brief & Diagram Spec -> Pass 2: Deep Part A -> Pass 3: Deep Part B & Playbook -> Auto-Expand Quality Gate -> Pass 4: 2-Layer Editorial Humanizer with HTML Integrity Guard) OR Fast Single-Pass mode.
+ *  - Hybrid 1200x750 WebP Visual Pipeline: Subject-first AI Photography (Cloudflare / OpenAI / Gemini) with optional Vision Self-Check Relevance Gate + 2x-supersampled PHP GD Knowledge Diagrams (Be Vietnam Pro TTF) + Pure GD Editorial Infographic fallback.
+ *  - 1-Click Safe In-Place Post Upgrader preserving Post ID, URL slug, publish date, author, categories, and comments.
+ *  - Native Rank Math SEO & Yoast SEO metadata + optional opt-in Google Business Profile syndication.
  *
  * @package VTS_Auto_Editorial_AI
  */
@@ -16,125 +18,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Core article and visual generation engine.
+ * Core article generation, post upgrading, and WebP visual pipeline.
  */
 class VTSAE_Generator {
 
 	/**
-	 * Test external AI API connectivity (triggered manually by admin click).
+	 * Test configured AI provider connections (triggered manually by admin click).
 	 *
-	 * @param string $api_key Google Gemini API key.
+	 * @param array<string, mixed> $override_settings Optional unsaved settings from the form.
 	 * @return array<string, mixed>
 	 */
-	public static function test_api_connection( $api_key ) {
+	public static function test_api_connection( $override_settings = array() ) {
 		$settings = vtsae_get_settings();
-		if ( '1' !== (string) $settings['consent_external'] ) {
-			return array(
-				'ok'      => false,
-				'message' => __( 'Please enable the External API Data Consent checkbox in Settings & Save before testing external connections.', 'vts-auto-editorial-ai' ),
-			);
-		}
-
-		$api_key = trim( (string) $api_key );
-		if ( empty( $api_key ) ) {
-			return array(
-				'ok'      => false,
-				'message' => __( 'Please enter your Google Gemini API Key first.', 'vts-auto-editorial-ai' ),
-			);
-		}
-
-		$text_models = array_values(
-			array_unique(
-				array(
-					! empty( $settings['text_model'] ) ? (string) $settings['text_model'] : 'gemini-2.5-flash',
-					'gemini-2.5-flash',
-					'gemini-2.5-flash-lite',
-					'gemini-flash-latest',
-				)
-			)
-		);
-
-		$working_txt = '';
-		$last_err    = '';
-
-		foreach ( $text_models as $tm ) {
-			$res = self::call_gemini_raw(
-				$api_key,
-				$tm,
-				array(
-					'contents' => array(
-						array(
-							'parts' => array( array( 'text' => 'Reply with two words only: Connection OK' ) ),
-						),
-					),
-				),
-				20
-			);
-			if ( ! is_wp_error( $res ) ) {
-				$working_txt = $tm;
-				break;
-			}
-			$last_err = $res->get_error_message();
-		}
-
-		if ( empty( $working_txt ) ) {
-			return array(
-				'ok'      => false,
-				/* translators: %s: error message returned by Gemini API. */
-				'message' => sprintf( __( 'Unable to connect to Google Gemini Text API: %s', 'vts-auto-editorial-ai' ), $last_err ),
-			);
-		}
-
-		$img_status = __( 'Using built-in PHP GD WebP Infographic engine (optional AI image credentials not configured or on free text-only tier).', 'vts-auto-editorial-ai' );
-
-		if ( ! empty( $settings['cf_account_id'] ) && ! empty( $settings['cf_api_token'] ) ) {
-			$cf_test = self::call_cloudflare_image_ai(
-				(string) $settings['cf_account_id'],
-				(string) $settings['cf_api_token'],
-				'@cf/black-forest-labs/flux-1-schnell',
-				'Minimal sleek laptop on wooden desk, sunlit modern office, strictly zero text'
-			);
-			if ( ! is_wp_error( $cf_test ) ) {
-				self::free_gd_image( $cf_test );
-				$img_status = __( 'Cloudflare Workers AI (FLUX.1) connected and ready for photorealistic WebP visuals.', 'vts-auto-editorial-ai' );
-			} else {
-				/* translators: %s: error message returned by Cloudflare Workers AI API. */
-				$img_status = sprintf( __( 'Cloudflare Workers AI error: %s', 'vts-auto-editorial-ai' ), $cf_test->get_error_message() );
-			}
-		} else {
-			$img_res = self::call_gemini_raw(
-				$api_key,
-				! empty( $settings['image_model'] ) ? (string) $settings['image_model'] : 'gemini-2.5-flash-image',
-				array(
-					'contents'         => array(
-						array(
-							'parts' => array( array( 'text' => 'Minimal flat blue geometric icon, no text' ) ),
-						),
-					),
-					'generationConfig' => array(
-						'responseModalities' => array( 'IMAGE' ),
-					),
-				),
-				20
-			);
-			if ( ! is_wp_error( $img_res ) ) {
-				$img_status = __( 'Google Gemini Image generation connected and ready.', 'vts-auto-editorial-ai' );
+		if ( ! empty( $override_settings ) && is_array( $override_settings ) ) {
+			foreach ( $override_settings as $k => $v ) {
+				if ( '' !== (string) $v && false === strpos( (string) $v, '••••' ) ) {
+					$settings[ $k ] = $v;
+				}
 			}
 		}
-
-		return array(
-			'ok'      => true,
-			'message' => sprintf(
-				/* translators: 1: active Gemini model identifier, 2: image generation engine status. */
-				__( 'API connection verified! Active text model: %1$s. Visual pipeline: %2$s', 'vts-auto-editorial-ai' ),
-				$working_txt,
-				$img_status
-			),
-		);
+		return VTSAE_AI_Client::test_connections( $settings );
 	}
 
 	/**
-	 * Main entry point: generate and save one complete E-E-A-T SEO article + WebP visuals.
+	 * Generate and save one complete E-E-A-T SEO article with WebP visuals.
 	 *
 	 * @param array<string, string> $override Optional source override ('source' => 'auto'|'queue'|'rss', 'queue_id' => '...').
 	 * @return array<string, mixed>|WP_Error
@@ -143,122 +50,51 @@ class VTSAE_Generator {
 		$settings = vtsae_get_settings();
 
 		if ( '1' !== (string) $settings['consent_external'] ) {
-			$msg = __( 'External API consent is not enabled. Please review and enable External API Data Consent in Settings.', 'vts-auto-editorial-ai' );
+			$msg = __( 'External API consent is not enabled. Enable External API Data Consent in Settings & Privacy first.', 'vts-auto-editorial-ai' );
 			vtsae_log( 'error', __( 'Consent Required', 'vts-auto-editorial-ai' ), $msg );
 			return new WP_Error( 'consent_required', $msg );
 		}
 
-		$api_key = trim( (string) $settings['api_key'] );
-		if ( empty( $api_key ) ) {
-			$msg = __( 'Missing Google Gemini API Key in plugin settings.', 'vts-auto-editorial-ai' );
+		if ( ! VTSAE_AI_Client::has_any_text_provider( $settings ) ) {
+			$msg = __( 'Missing AI provider API key in plugin settings.', 'vts-auto-editorial-ai' );
 			vtsae_log( 'error', __( 'Missing API Key', 'vts-auto-editorial-ai' ), $msg );
 			return new WP_Error( 'missing_api_key', $msg );
 		}
 
-		// 1. Pick next non-duplicate topic from Keyword Queue or RSS Feed.
 		$topic = self::pick_next_topic( $settings, $override );
 		if ( is_wp_error( $topic ) ) {
 			vtsae_log( 'error', __( 'No Fresh Topic Found', 'vts-auto-editorial-ai' ), $topic->get_error_message() );
 			return $topic;
 		}
 
-		// 2. Pick rotating editorial blueprint (1 of 5 distinct outlines).
 		$blueprints    = self::get_editorial_blueprints();
-		$bp_keys       = array_keys( $blueprints );
-		$chosen_bp_key = $bp_keys[ wp_rand( 0, count( $bp_keys ) - 1 ) ];
+		$chosen_bp_key = self::pick_best_blueprint_for_keyword( $topic['keyword'] );
 		$blueprint     = $blueprints[ $chosen_bp_key ];
+		$cat_context   = self::resolve_category_context( $topic['cat_slug'] );
 
-		// 3. Resolve target WordPress category and internal links for silo weaving.
-		$cat_context = self::resolve_category_context( $topic['cat_slug'] );
-
-		// 4. Pick non-repeating photography composition and lighting slots.
-		$img_count     = max( 1, min( 3, (int) $settings['images_per_post'] ) );
-		$visual_bundle = self::pick_visual_style_bundle( $img_count );
-
-		// 5. Generate structured E-E-A-T JSON article via Gemini cascade.
-		$prompt  = self::build_article_prompt( $topic, $blueprint, $cat_context, $settings, $img_count, $visual_bundle );
-		$article = self::generate_article_json_with_fallback( $api_key, (string) $settings['text_model'], $prompt );
-
-		if ( is_wp_error( $article ) ) {
-			vtsae_log( 'error', 'AI Generation Error: ' . $topic['keyword'], $article->get_error_message() );
-			return $article;
+		$built = self::run_editorial_pipeline( $topic, $blueprint, $cat_context, $settings );
+		if ( is_wp_error( $built ) ) {
+			vtsae_log( 'error', 'AI Generation Error: ' . $topic['keyword'], $built->get_error_message() );
+			return $built;
 		}
-
-		// 6. Generate 1200x750 WebP images (Cloudflare AI -> Gemini Image -> Pure GD Infographic fallback).
-		require_once ABSPATH . 'wp-admin/includes/image.php';
-		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/media.php';
-
-		$built_images = array();
-		$ai_img_hits  = 0;
-		$gd_img_hits  = 0;
-		$brand_name   = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
-
-		$raw_prompts = ! empty( $article['images'] ) && is_array( $article['images'] )
-			? array_slice( $article['images'], 0, $img_count )
-			: array();
-
-		if ( empty( $raw_prompts ) ) {
-			$raw_prompts[] = array(
-				'slug'       => sanitize_title( $article['slug'] ) . '-featured',
-				'alt'        => wp_strip_all_tags( $article['title'] ),
-				'caption'    => wp_strip_all_tags( $article['excerpt'] ?? '' ),
-				'ai_prompt'  => 'Modern digital workspace and analytics growth illustration in clean navy blue and emerald palette, 16:9, strictly zero text, no letters',
-				'badge_tag'  => 'EDITORIAL GUIDE',
-				'headline'   => $cat_context['child_name'],
-				'kpi1_label' => 'SEO STRUCTURE',
-				'kpi1_val'   => 'E-E-A-T Ready',
-				'kpi2_label' => 'UX SPEED',
-				'kpi2_val'   => 'Core Web Vitals',
-			);
-		}
-
-		foreach ( $raw_prompts as $idx => $img_spec ) {
-			if ( ! empty( $visual_bundle['slots'][ $idx ] ) ) {
-				$img_spec['visual_slot'] = $visual_bundle['slots'][ $idx ];
-			}
-			$res_img = self::create_and_upload_article_image(
-				$api_key,
-				(string) $settings['image_model'],
-				$img_spec,
-				$article,
-				$cat_context,
-				$settings,
-				$idx,
-				'1' === (string) $settings['watermark_badge'],
-				$brand_name
-			);
-			if ( ! empty( $res_img['attach_id'] ) ) {
-				$built_images[] = $res_img;
-				if ( 'ai' === $res_img['engine'] ) {
-					++$ai_img_hits;
-				} else {
-					++$gd_img_hits;
-				}
-			}
-		}
-
-		// 7. Assemble semantic post HTML.
-		$final_html    = self::assemble_final_post_html( $article, $built_images );
-		$clean_title   = sanitize_text_field( wp_strip_all_tags( (string) $article['title'] ) );
-		$clean_excerpt = sanitize_textarea_field( wp_strip_all_tags( (string) ( $article['excerpt'] ?? '' ) ) );
-		$clean_slug    = sanitize_title( ! empty( $article['slug'] ) ? (string) $article['slug'] : (string) $topic['keyword'] );
 
 		$allowed_statuses = array( 'publish', 'pending', 'draft' );
 		$post_status      = in_array( (string) $settings['post_status'], $allowed_statuses, true ) ? (string) $settings['post_status'] : 'draft';
 
-		$post_id = wp_insert_post(
+		$GLOBALS['vtsae_generating_post'] = true;
+		$post_id                          = wp_insert_post(
 			array(
 				'post_type'     => 'post',
 				'post_status'   => $post_status,
-				'post_title'    => $clean_title,
-				'post_name'     => $clean_slug,
-				'post_excerpt'  => $clean_excerpt,
-				'post_content'  => $final_html,
+				'post_title'    => $built['clean_title'],
+				'post_name'     => $built['clean_slug'],
+				'post_excerpt'  => $built['clean_excerpt'],
+				'post_content'  => $built['final_html'],
 				'post_category' => $cat_context['cat_ids'],
 			),
 			true
 		);
+		unset( $GLOBALS['vtsae_generating_post'] );
 
 		if ( is_wp_error( $post_id ) || ! $post_id ) {
 			$err_msg = is_wp_error( $post_id ) ? $post_id->get_error_message() : 'wp_insert_post failed';
@@ -266,43 +102,870 @@ class VTSAE_Generator {
 			return new WP_Error( 'insert_failed', $err_msg );
 		}
 
-		if ( ! empty( $built_images[0]['attach_id'] ) ) {
-			set_post_thumbnail( $post_id, absint( $built_images[0]['attach_id'] ) );
+		self::persist_post_assets_and_meta( absint( $post_id ), $built, $cat_context, $chosen_bp_key, $topic['source_label'], $settings );
+		self::mark_topic_completed( $topic, absint( $post_id ) );
+
+		// Trigger opt-in Google Business Profile sync when post is immediately published.
+		if ( 'publish' === $post_status ) {
+			VTSAE_GBP_Sync::maybe_sync_new_post( absint( $post_id ), false );
 		}
-		foreach ( $built_images as $bi ) {
-			wp_update_post(
+
+		$permalink   = get_permalink( $post_id );
+		$images_info = sprintf(
+			/* translators: 1: word count, 2: human score, 3: AI image count, 4: diagram/infographic count. */
+			__( '%1$d words | Human %2$d/100 | Visuals: %3$d AI + %4$d Diagram/Graphic', 'vts-auto-editorial-ai' ),
+			$built['word_count'],
+			$built['human_score'],
+			$built['ai_img_hits'],
+			$built['diagram_hits']
+		);
+
+		vtsae_log(
+			'success',
+			$built['clean_title'],
+			sprintf( '%s | %s | %s | %s', $topic['source_label'], $blueprint['label'], $images_info, $post_status ),
+			absint( $post_id )
+		);
+
+		return array(
+			'post_id'      => absint( $post_id ),
+			'title'        => $built['clean_title'],
+			'url'          => $permalink ? $permalink : admin_url( 'post.php?post=' . absint( $post_id ) . '&action=edit' ),
+			'edit_url'     => get_edit_post_link( $post_id, 'raw' ),
+			'source_label' => $topic['source_label'],
+			'blueprint'    => $blueprint['label'],
+			'images_info'  => $images_info,
+			'word_count'   => $built['word_count'],
+			'human_score'  => $built['human_score'],
+			'status'       => $post_status,
+		);
+	}
+
+	/**
+	 * 1-Click Safe In-Place Post Upgrader: refreshes an existing post to v2.0 editorial depth,
+	 * Humanizer quality, and 1200x750 WebP visuals + Knowledge Diagram while strictly preserving
+	 * Post ID, URL slug (post_name), publish date, author, categories, and comments.
+	 *
+	 * @param int $post_id Existing WordPress post ID.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	public static function upgrade_existing_post( $post_id ) {
+		$settings = vtsae_get_settings();
+		if ( '1' !== (string) $settings['consent_external'] ) {
+			return new WP_Error( 'consent_required', __( 'Enable External API Data Consent in Settings & Privacy first.', 'vts-auto-editorial-ai' ) );
+		}
+		if ( ! VTSAE_AI_Client::has_any_text_provider( $settings ) ) {
+			return new WP_Error( 'missing_api_key', __( 'Missing AI provider API key in plugin settings.', 'vts-auto-editorial-ai' ) );
+		}
+
+		$post_id = absint( $post_id );
+		$post    = get_post( $post_id );
+		if ( ! $post || 'post' !== $post->post_type ) {
+			return new WP_Error( 'invalid_post', __( 'Target post not found.', 'vts-auto-editorial-ai' ) );
+		}
+
+		$cats   = get_the_category( $post_id );
+		$c_slug = VTSAE_Seed_Data::get_default_category_slug();
+		foreach ( (array) $cats as $c ) {
+			if ( $c->parent > 0 ) {
+				$c_slug = $c->slug;
+				break;
+			}
+		}
+		if ( ! empty( $cats[0] ) && $c_slug === VTSAE_Seed_Data::get_default_category_slug() ) {
+			$c_slug = $cats[0]->slug;
+		}
+
+		$cat_context = self::resolve_category_context( $c_slug, $post_id );
+		$rm_kw_raw   = trim( (string) get_post_meta( $post_id, 'rank_math_focus_keyword', true ) );
+		$yoast_kw    = trim( (string) get_post_meta( $post_id, '_yoast_wpseo_focuskw', true ) );
+		$rm_parts    = array_filter( array_map( 'trim', explode( ',', $rm_kw_raw ) ) );
+		$primary_kw  = ! empty( $rm_parts[0] ) ? $rm_parts[0] : ( '' !== $yoast_kw ? $yoast_kw : wp_strip_all_tags( $post->post_title ) );
+
+		$old_audit = VTSAE_Humanizer::audit( $post->post_content );
+		$old_words = (int) $old_audit['word_count'];
+
+		$topic = array(
+			'type'           => 'upgrade',
+			'keyword'        => $primary_kw,
+			'existing_title' => wp_strip_all_tags( $post->post_title ),
+			'existing_slug'  => $post->post_name,
+			'cat_slug'       => $c_slug,
+			'rss_context'    => '',
+			'source_label'   => 'In-Place Upgrade #' . $post_id,
+		);
+
+		$blueprints    = self::get_editorial_blueprints();
+		$chosen_bp_key = self::pick_best_blueprint_for_keyword( $primary_kw . ' ' . $post->post_title );
+		$blueprint     = $blueprints[ $chosen_bp_key ];
+
+		$built = self::run_editorial_pipeline( $topic, $blueprint, $cat_context, $settings );
+		if ( is_wp_error( $built ) ) {
+			vtsae_log( 'error', 'Upgrade Failed #' . $post_id, $built->get_error_message(), $post_id );
+			return $built;
+		}
+
+		$GLOBALS['vtsae_generating_post'] = true;
+		$upd                              = wp_update_post(
+			array(
+				'ID'           => $post_id,
+				'post_excerpt' => $built['clean_excerpt'],
+				'post_content' => $built['final_html'],
+			),
+			true
+		);
+		unset( $GLOBALS['vtsae_generating_post'] );
+
+		if ( is_wp_error( $upd ) ) {
+			return $upd;
+		}
+
+		$built['keep_existing_seo_title'] = true;
+		self::persist_post_assets_and_meta( $post_id, $built, $cat_context, $chosen_bp_key, 'v2.0 Upgrade (URL Preserved)', $settings );
+
+		$summary = sprintf(
+			/* translators: 1: old words, 2: new words, 3: old human score, 4: new human score, 5: AI images, 6: diagrams. */
+			__( 'Words: %1$d -> %2$d | Human Score: %3$d -> %4$d/100 | Visuals: %5$d AI + %6$d Diagram', 'vts-auto-editorial-ai' ),
+			$old_words,
+			$built['word_count'],
+			(int) $old_audit['human_score'],
+			$built['human_score'],
+			$built['ai_img_hits'],
+			$built['diagram_hits']
+		);
+
+		vtsae_log( 'success', 'Upgraded Post #' . $post_id . ': ' . wp_strip_all_tags( $post->post_title ), $summary, $post_id );
+
+		return array(
+			'post_id'         => $post_id,
+			'title'           => wp_strip_all_tags( $post->post_title ),
+			'url'             => get_permalink( $post_id ),
+			'edit_url'        => get_edit_post_link( $post_id, 'raw' ),
+			'old_word_count'  => $old_words,
+			'word_count'      => $built['word_count'],
+			'old_human_score' => (int) $old_audit['human_score'],
+			'human_score'     => $built['human_score'],
+			'images_info'     => $summary,
+		);
+	}
+
+	/**
+	 * Execute the Deep 4-Pass (or Fast Single-Pass) Editorial + Humanizer + Hybrid WebP Visual pipeline.
+	 *
+	 * @param array<string, string> $topic       Selected topic metadata.
+	 * @param array<string, string> $blueprint   Editorial blueprint definition.
+	 * @param array<string, mixed>  $cat_context Category and internal link context.
+	 * @param array<string, mixed>  $settings    Plugin settings.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function run_editorial_pipeline( $topic, $blueprint, $cat_context, $settings ) {
+		$deep_mode      = ( '1' === (string) ( $settings['enable_deep_4pass'] ?? '1' ) );
+		$grounded_facts = VTSAE_AI_Client::research_facts_with_search( $topic['keyword'], $cat_context['child_name'], $settings );
+		$img_count      = max( 1, min( 3, (int) ( $settings['images_per_post'] ?? 3 ) ) );
+		$use_diagram    = ( '1' === (string) ( $settings['enable_diagram_webp'] ?? '1' ) && $img_count >= 2 );
+		$brand_name     = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
+		$lang           = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+
+		if ( $deep_mode ) {
+			// PASS 1: Editorial Brief, 4-H2 Outline, Diagram Spec, and Photo Specs.
+			$brief = self::pass1_generate_editorial_brief( $topic, $blueprint, $cat_context, $grounded_facts, $settings );
+			if ( is_wp_error( $brief ) ) {
+				return $brief;
+			}
+			if ( ! empty( $topic['existing_title'] ) ) {
+				$brief['title'] = $topic['existing_title'];
+			}
+			if ( ! empty( $topic['existing_slug'] ) ) {
+				$brief['slug'] = $topic['existing_slug'];
+			}
+
+			// PASS 2: Deep Part A (Intro + Direct Answer + H2 #1 & #2 + Benchmark Table).
+			$part_a = self::pass2_generate_part_a( $brief, $blueprint, $cat_context, $grounded_facts, $settings );
+			if ( is_wp_error( $part_a ) ) {
+				return $part_a;
+			}
+
+			// PASS 3: Deep Part B (H2 #3 & #4 + Ready-to-Use Playbook + Expert Box + Inline CTA + Conclusion + 5 FAQs).
+			$part_b = self::pass3_generate_part_b( $brief, $part_a, $blueprint, $cat_context, $grounded_facts, $settings );
+			if ( is_wp_error( $part_b ) ) {
+				return $part_b;
+			}
+
+			$raw_html = self::assemble_deep_html_with_markers( $brief, $part_a, $part_b );
+
+			// Auto-Deepen Quality Gate if draft is below 1,450 words.
+			if ( VTSAE_Humanizer::count_words( $raw_html ) < 1450 ) {
+				$deepened = self::quality_gate_expand_pass( $brief, $settings );
+				if ( '' !== $deepened ) {
+					$raw_html = str_replace( '<!--VTSAE_EXPAND_ANCHOR-->', wp_kses( $deepened, self::get_rich_kses_allowed() ), $raw_html );
+				}
+			}
+			$raw_html = str_replace( '<!--VTSAE_EXPAND_ANCHOR-->', '', $raw_html );
+			$faqs     = ! empty( $part_b['faqs'] ) && is_array( $part_b['faqs'] ) ? $part_b['faqs'] : array();
+		} else {
+			// Fast Single-Pass JSON Writer.
+			$visual_bundle = self::pick_visual_style_bundle( $img_count );
+			$single_prompt = self::build_single_pass_prompt( $topic, $blueprint, $cat_context, $grounded_facts, $settings, $img_count, $visual_bundle );
+			$article       = VTSAE_AI_Client::generate_json(
+				$single_prompt,
+				$settings,
 				array(
-					'ID'          => absint( $bi['attach_id'] ),
-					'post_parent' => absint( $post_id ),
+					'role'        => 'draft',
+					'temperature' => 0.65,
+					'max_tokens'  => 7000,
+					'timeout'     => 95,
 				)
 			);
+			if ( is_wp_error( $article ) ) {
+				return $article;
+			}
+			if ( empty( $article['title'] ) || empty( $article['body_html_part1'] ) ) {
+				return new WP_Error( 'single_pass_incomplete', __( 'Single-pass response missed required title or body fields.', 'vts-auto-editorial-ai' ) );
+			}
+			if ( ! empty( $topic['existing_title'] ) ) {
+				$article['title'] = $topic['existing_title'];
+			}
+			if ( ! empty( $topic['existing_slug'] ) ) {
+				$article['slug'] = $topic['existing_slug'];
+			}
+			$brief    = $article;
+			$raw_html = self::assemble_single_pass_html_with_markers( $article );
+			$faqs     = ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ? $article['faqs'] : array();
 		}
 
-		// 8. Populate SEO plugin metadata (Rank Math SEO & Yoast SEO compatible).
-		$seo_title  = ! empty( $article['seo_title'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $article['seo_title'] ) ) : ( $clean_title . ' | ' . $brand_name );
-		$seo_desc   = ! empty( $article['seo_desc'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $article['seo_desc'] ) ) : $clean_excerpt;
-		$seo_desc   = mb_substr( $seo_desc, 0, 158, 'UTF-8' );
-		$focus_kws  = ! empty( $article['focus_keywords'] ) ? sanitize_text_field( (string) $article['focus_keywords'] ) : sanitize_text_field( (string) $topic['keyword'] );
-		$primary_kw = ! empty( $article['focus_keyword'] ) ? sanitize_text_field( (string) $article['focus_keyword'] ) : sanitize_text_field( (string) $topic['keyword'] );
+		// PASS 4: 2-Layer Editorial Humanizer with HTML Integrity Rollback Guard.
+		$hum_res     = VTSAE_Humanizer::humanize(
+			$raw_html,
+			array(
+				'title'           => (string) ( $brief['title'] ?? $topic['keyword'] ),
+				'focus_keyword'   => (string) ( $brief['focus_keyword'] ?? $topic['keyword'] ),
+				'output_language' => $lang,
+				'brand_name'      => $brand_name,
+			),
+			$settings
+		);
+		$prose_html  = $hum_res['html'];
+		$final_audit = $hum_res['audit_after'];
 
-		// Rank Math SEO meta keys.
-		update_post_meta( $post_id, 'rank_math_title', $seo_title );
+		// Visual Pipeline: 1200x750 WebP (Featured AI Photo + 2x-Supersampled Knowledge Diagram + Implementation AI Photo).
+		$watermark    = ( '1' === (string) ( $settings['watermark_badge'] ?? '0' ) );
+		$built_images = array();
+		$ai_img_hits  = 0;
+		$diagram_hits = 0;
+
+		$photo_specs = array();
+		if ( ! empty( $brief['photos'] ) && is_array( $brief['photos'] ) ) {
+			$photo_specs = array_values( $brief['photos'] );
+		} elseif ( ! empty( $brief['images'] ) && is_array( $brief['images'] ) ) {
+			$photo_specs = array_values( $brief['images'] );
+		}
+
+		$feat_spec = $photo_specs[0] ?? array(
+			'slug'             => sanitize_title( (string) ( $brief['slug'] ?? $topic['keyword'] ) ) . '-featured',
+			'alt'              => wp_strip_all_tags( (string) $brief['title'] ),
+			'caption'          => wp_strip_all_tags( (string) ( $brief['excerpt'] ?? $brief['title'] ) ),
+			'subject_scene_en' => 'Modern editorial workspace illustrating ' . $cat_context['child_name'] . ' strategy with clean analytical displays and natural daylight',
+		);
+
+		// Slot 0: Featured Image (1200x750 WebP).
+		$img0 = self::create_subject_first_ai_image( $feat_spec, $brief, $cat_context, 0, $watermark, $brand_name, $settings );
+		if ( ! empty( $img0['attach_id'] ) ) {
+			$built_images[0] = $img0;
+			if ( 'ai' === $img0['engine'] ) {
+				++$ai_img_hits;
+			} else {
+				++$diagram_hits;
+			}
+		}
+
+		// Slot 1: Mid-Article Knowledge Diagram (1200x750 WebP rendered with Be Vietnam Pro 2x Supersampling).
+		if ( $use_diagram ) {
+			$diag_spec = ! empty( $brief['diagram_spec'] ) && is_array( $brief['diagram_spec'] ) ? $brief['diagram_spec'] : array();
+			$img1      = self::create_diagram_webp_image( $diag_spec, $brief, $cat_context, $brand_name );
+			if ( ! empty( $img1['attach_id'] ) ) {
+				$built_images[1] = $img1;
+				++$diagram_hits;
+			}
+		}
+
+		// Slot 2: Implementation AI Photo (1200x750 WebP).
+		if ( $img_count >= 3 || ( $img_count >= 2 && empty( $built_images[1] ) ) ) {
+			$impl_spec = $photo_specs[1] ?? array(
+				'slug'             => sanitize_title( (string) ( $brief['slug'] ?? $topic['keyword'] ) ) . '-workflow',
+				'alt'              => wp_strip_all_tags( (string) ( $brief['focus_keyword'] ?? $brief['title'] ) ) . ' workflow',
+				'caption'          => wp_strip_all_tags( (string) $brief['title'] ),
+				'subject_scene_en' => 'Editorial team reviewing technical metrics and implementation steps on a clean modern desk in natural daylight',
+			);
+			$img2      = self::create_subject_first_ai_image( $impl_spec, $brief, $cat_context, 2, $watermark, $brand_name, $settings );
+			if ( ! empty( $img2['attach_id'] ) ) {
+				$built_images[2] = $img2;
+				if ( 'ai' === $img2['engine'] ) {
+					++$ai_img_hits;
+				} else {
+					++$diagram_hits;
+				}
+			}
+		}
+
+		$final_html = self::inject_figures_into_markers( $prose_html, $built_images );
+
+		return array(
+			'clean_title'    => sanitize_text_field( wp_strip_all_tags( (string) $brief['title'] ) ),
+			'clean_excerpt'  => sanitize_textarea_field( wp_strip_all_tags( (string) ( $brief['excerpt'] ?? '' ) ) ),
+			'clean_slug'     => sanitize_title( ! empty( $brief['slug'] ) ? (string) $brief['slug'] : (string) $topic['keyword'] ),
+			'seo_title'      => (string) ( $brief['seo_title'] ?? '' ),
+			'seo_desc'       => (string) ( $brief['seo_desc'] ?? '' ),
+			'focus_keyword'  => (string) ( $brief['focus_keyword'] ?? $topic['keyword'] ),
+			'focus_keywords' => (string) ( $brief['focus_keywords'] ?? $topic['keyword'] ),
+			'faqs'           => $faqs,
+			'final_html'     => $final_html,
+			'built_images'   => $built_images,
+			'ai_img_hits'    => $ai_img_hits,
+			'diagram_hits'   => $diagram_hits,
+			'word_count'     => (int) $final_audit['word_count'],
+			'human_score'    => (int) $final_audit['human_score'],
+		);
+	}
+
+	/**
+	 * PASS 1: Generate Editorial Brief, 4-H2 Outline, Diagram Spec & Subject-First AI Photo Specs.
+	 *
+	 * @param array<string, string> $topic          Topic metadata.
+	 * @param array<string, string> $blueprint      Blueprint specification.
+	 * @param array<string, mixed>  $cat_context    Category context.
+	 * @param string                $grounded_facts Grounded search facts.
+	 * @param array<string, mixed>  $settings       Plugin settings.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function pass1_generate_editorial_brief( $topic, $blueprint, $cat_context, $grounded_facts, $settings ) {
+		$cur_year      = wp_date( 'Y' );
+		$lang          = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+		$brand_name    = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
+		$brand_context = ! empty( $settings['brand_context'] ) ? sanitize_textarea_field( (string) $settings['brand_context'] ) : 'Technology, digital strategy, and practical business optimization';
+		$kb_text       = trim( (string) ( $settings['brand_knowledge_base'] ?? '' ) );
+
+		$source_ctx = ( 'rss' === $topic['type'] && ! empty( $topic['rss_context'] ) )
+			? "REFERENCE SOURCE TO SYNTHESIZE ORIGINALLY (preserve factual platform details; never copy verbatim):\n" . $topic['rss_context']
+			: 'PRIMARY TARGET KEYWORD / TOPIC: "' . $topic['keyword'] . '"' . ( ! empty( $topic['existing_title'] ) ? "\nEXISTING ARTICLE TITLE TO UPGRADE: \"" . $topic['existing_title'] . '"' : '' );
+
+		$lines = array(
+			'You are the Managing Editorial Director for "' . $brand_name . '" (Expertise & Niche: ' . $brand_context . ').',
+			'TARGET OUTPUT LANGUAGE FOR ALL EDITORIAL FIELDS: ' . $lang . ' (except `subject_scene_en` in `photos`, which must stay in English).',
+			'Do NOT use decorative emojis anywhere in any field.',
+			'',
+			$source_ctx,
+			'Category: "' . $cat_context['child_name'] . '" (Parent: "' . $cat_context['parent_name'] . '"). Current Year: ' . $cur_year . '.',
+			'Editorial Blueprint: ' . $blueprint['label'] . ' - ' . $blueprint['guide'],
+		);
+
+		if ( '' !== $grounded_facts ) {
+			$lines[] = '';
+			$lines[] = 'VERIFIED CURRENT-YEAR FACTS & BENCHMARKS:';
+			$lines[] = $grounded_facts;
+		}
+		if ( '' !== $kb_text ) {
+			$lines[] = '';
+			$lines[] = 'BRAND KNOWLEDGE BASE (cite only verifiable facts relevant to this topic; never invent fake case studies):';
+			$lines[] = $kb_text;
+		}
+
+		$lines[] = '';
+		$lines[] = 'REQUIRED BRIEF STRUCTURE:';
+		$lines[] = '1. `outline_sections`: Exactly 4 substantive H2 sections (excluding Conclusion and FAQ). Each H2 must have 2-3 specific `h3_points` and a concrete `must_include` directive (formula, benchmark table, worked scenario, or audit criteria).';
+		$lines[] = '2. `playbook_type`: Name 1 concrete ready-to-use resource to include in the article (e.g. "10-point technical audit checklist", "Step-by-step script template", "ROI calculation formula with worked example", or "Topic cluster internal-link blueprint").';
+		$lines[] = '3. `diagram_spec`: Design 1 clean knowledge diagram in ' . $lang . ' (rendered locally to 1200x750 WebP):';
+		$lines[] = '   - Pick the best `type` from: "hub_spoke" (1 central hub + 6 nodes), "timeline" (4 sequential stages), "funnel" (4 conversion tiers), "before_after" (4 old-way vs optimized pairs), or "pillars" (3-4 architectural columns).';
+		$lines[] = '   - Keep text crisp so labels never clip: `title` <= 55 chars, `subtitle` <= 85 chars, node `tag` <= 18 chars, node `title` <= 38 chars, node `desc` <= 85 chars, `kpi` <= 24 chars.';
+		$lines[] = '4. `photos`: Exactly 2 photography specs (`photos[0]` = Featured Image, `photos[1]` = Implementation Image). Each `subject_scene_en` must be 45-70 English words describing an authentic real-world editorial scene closely tied to the headline, ending with "clean minimalist visual without readable text".';
+		$lines[] = '';
+		$lines[] = 'RETURN ONLY ONE VALID JSON OBJECT WITH THESE EXACT KEYS:';
+		$lines[] = '{"focus_keyword":"...","focus_keywords":"kw1, kw2, kw3","title":"...","slug":"...","seo_title":"... | ' . $brand_name . '","seo_desc":"...","excerpt":"...","target_persona":"...","playbook_type":"...","key_stats":[{"val":"...","label":"..."},{"val":"...","label":"..."},{"val":"...","label":"..."}],"outline_sections":[{"h2_title":"...","h3_points":["...","..."],"must_include":"..."}],"diagram_spec":{"type":"timeline","badge":"...","title":"...","subtitle":"...","center_tag":"CORE PILLAR","center_label":"...","center_sub":"...","nodes":[{"tag":"...","title":"...","desc":"...","kpi":"...","bullets":["...","..."]}],"before_items":[],"after_items":[],"slug":"...","alt":"...","caption":"..."},"photos":[{"slug":"...","alt":"...","caption":"...","subject_scene_en":"..."},{"slug":"...","alt":"...","caption":"...","subject_scene_en":"..."}]}';
+
+		$res = VTSAE_AI_Client::generate_json(
+			implode( "\n", $lines ),
+			$settings,
+			array(
+				'role'        => 'reasoning',
+				'temperature' => 0.55,
+				'max_tokens'  => 4096,
+				'timeout'     => 90,
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		if ( empty( $res['title'] ) || empty( $res['outline_sections'] ) || ! is_array( $res['outline_sections'] ) ) {
+			return new WP_Error( 'brief_incomplete', __( 'Pass 1 did not return a complete 4-section editorial brief.', 'vts-auto-editorial-ai' ) );
+		}
+		return $res;
+	}
+
+	/**
+	 * PASS 2: Draft Deep Part A (PAS Intro + Direct Answer + H2 #1 & #2 + Benchmark Table).
+	 *
+	 * @param array<string, mixed>  $brief          Pass 1 brief.
+	 * @param array<string, string> $blueprint      Blueprint definition.
+	 * @param array<string, mixed>  $cat_context    Category & internal link data.
+	 * @param string                $grounded_facts Grounded search facts.
+	 * @param array<string, mixed>  $settings       Plugin settings.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function pass2_generate_part_a( $brief, $blueprint, $cat_context, $grounded_facts, $settings ) {
+		$cur_year  = wp_date( 'Y' );
+		$lang      = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+		$sec1      = $brief['outline_sections'][0] ?? array( 'h2_title' => 'Core Mechanics and Strategy', 'h3_points' => array(), 'must_include' => '' );
+		$sec2      = $brief['outline_sections'][1] ?? array( 'h2_title' => 'Data Benchmarks and Evaluation Criteria', 'h3_points' => array(), 'must_include' => '' );
+		$sec1_json = (string) wp_json_encode( $sec1, JSON_UNESCAPED_UNICODE );
+		$sec2_json = (string) wp_json_encode( $sec2, JSON_UNESCAPED_UNICODE );
+
+		$links_txt = self::format_internal_links_list( array_slice( $cat_context['internal_links'], 0, 2 ), $settings );
+
+		$lines = array(
+			'You are a senior practitioner with 10+ years of hands-on experience writing PART 1 (deep first half) of this article in ' . $lang . '.',
+			'Headline: "' . (string) $brief['title'] . '"',
+			'Focus Keyword: "' . (string) ( $brief['focus_keyword'] ?? '' ) . '"',
+			'Target Reader: "' . (string) ( $brief['target_persona'] ?? 'Decision makers and practitioners' ) . '"',
+			'Blueprint: ' . $blueprint['label'] . ' | Year: ' . $cur_year,
+		);
+
+		if ( '' !== $grounded_facts ) {
+			$lines[] = '';
+			$lines[] = 'VERIFIED CURRENT-YEAR DATA:';
+			$lines[] = $grounded_facts;
+		}
+
+		$lines[] = '';
+		$lines[] = 'VERIFIED INTERNAL LINKS (weave 1-2 naturally into context; never invent URLs):';
+		$lines[] = $links_txt;
+		$lines[] = 'PART 1 DEPTH & STYLE RULES (Target 850-1,150 words in ' . $lang . '; zero decorative emojis):';
+		$lines[] = '1. `intro_html`: 2 crisp `<p>` paragraphs opening directly on a concrete real-world problem. Avoid canned AI openings ("In today\'s fast-paced digital world...", "In an era of...").';
+		$lines[] = '2. `direct_answer_html`: Direct 50-65 word answer defining or solving the primary keyword (bold the keyword with `<strong>`, no outer div) for Featured Snippets and AI Overviews.';
+		$lines[] = '3. `section_1_html`: Fully write H2 #1 following: ' . $sec1_json . '. Develop each `<h3>` with 2-3 substantive paragraphs, concrete mechanics, and clear examples.';
+		$lines[] = '4. `section_2_html`: Fully write H2 #2 following: ' . $sec2_json . '. Include 1 structured comparison or benchmark HTML table (4-6 data rows) wrapped in `<div class="vtsae-table-wrap"><table><thead>...</thead><tbody>...</tbody></table></div>` followed by practical interpretation.';
+		$lines[] = '';
+		$lines[] = 'RETURN ONLY ONE VALID JSON OBJECT:';
+		$lines[] = '{"intro_html":"<p>...</p><p>...</p>","direct_answer_html":"<p>...</p>","section_1_html":"<h2>...</h2>...","section_2_html":"<h2>...</h2>...","part_a_recap":"Two-sentence summary of points already covered so Part 2 does not repeat them."}';
+
+		$res = VTSAE_AI_Client::generate_json(
+			implode( "\n", $lines ),
+			$settings,
+			array(
+				'role'        => 'draft',
+				'temperature' => 0.7,
+				'max_tokens'  => 6500,
+				'timeout'     => 100,
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		if ( empty( $res['section_1_html'] ) || empty( $res['section_2_html'] ) ) {
+			return new WP_Error( 'part_a_incomplete', __( 'Pass 2 did not return both H2 #1 and H2 #2 sections.', 'vts-auto-editorial-ai' ) );
+		}
+		return $res;
+	}
+
+	/**
+	 * PASS 3: Draft Deep Part B (H2 #3 & #4 + Ready-to-Use Playbook + Expert Box + Inline CTA + Conclusion + 5 FAQs).
+	 *
+	 * @param array<string, mixed>  $brief          Pass 1 brief.
+	 * @param array<string, mixed>  $part_a         Pass 2 output.
+	 * @param array<string, string> $blueprint      Blueprint definition.
+	 * @param array<string, mixed>  $cat_context    Category context.
+	 * @param string                $grounded_facts Grounded search facts.
+	 * @param array<string, mixed>  $settings       Plugin settings.
+	 * @return array<string, mixed>|WP_Error
+	 */
+	private static function pass3_generate_part_b( $brief, $part_a, $blueprint, $cat_context, $grounded_facts, $settings ) {
+		$lang       = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+		$brand_name = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
+		$cta_note   = ! empty( $settings['cta_text'] ) ? sanitize_text_field( (string) $settings['cta_text'] ) : ( 'Contact ' . $brand_name . ' for tailored technical guidance.' );
+		$kb_text    = trim( (string) ( $settings['brand_knowledge_base'] ?? '' ) );
+
+		$sec3      = $brief['outline_sections'][2] ?? array( 'h2_title' => 'Step-by-Step Implementation Process', 'h3_points' => array(), 'must_include' => '' );
+		$sec4      = $brief['outline_sections'][3] ?? array( 'h2_title' => 'Common Pitfalls and KPI Tracking', 'h3_points' => array(), 'must_include' => '' );
+		$sec3_json = (string) wp_json_encode( $sec3, JSON_UNESCAPED_UNICODE );
+		$sec4_json = (string) wp_json_encode( $sec4, JSON_UNESCAPED_UNICODE );
+		$recap     = (string) ( $part_a['part_a_recap'] ?? '' );
+
+		$second_links = array_slice( $cat_context['internal_links'], 1, 3 );
+		if ( empty( $second_links ) ) {
+			$second_links = $cat_context['internal_links'];
+		}
+		$links_txt = self::format_internal_links_list( $second_links, $settings );
+
+		$lines = array(
+			'You are writing PART 2 (deep second half) of this article in ' . $lang . ' for "' . $brand_name . '".',
+			'Headline: "' . (string) $brief['title'] . '"',
+			'Focus Keyword: "' . (string) ( $brief['focus_keyword'] ?? '' ) . '"',
+			'Target Reader: "' . (string) ( $brief['target_persona'] ?? '' ) . '"',
+			'Required Ready-to-Use Playbook Resource: "' . (string) ( $brief['playbook_type'] ?? 'Actionable Audit Checklist' ) . '"',
+			'Part 1 Recap (do NOT repeat these points): ' . $recap,
+		);
+
+		if ( '' !== $kb_text ) {
+			$lines[] = '';
+			$lines[] = 'BRAND KNOWLEDGE BASE (cite only verifiable facts matching this topic):';
+			$lines[] = $kb_text;
+		}
+
+		$lines[] = '';
+		$lines[] = 'VERIFIED INTERNAL LINKS (weave 1-2 naturally into section_3_html or section_4_html):';
+		$lines[] = $links_txt;
+		$lines[] = 'PART 2 REQUIREMENTS (Target 900-1,200 words in ' . $lang . '; strictly zero decorative emojis):';
+		$lines[] = '1. `section_3_html`: Fully develop H2 #3 following: ' . $sec3_json . ' with concrete configuration steps, tools, and measurable thresholds.';
+		$lines[] = '2. `playbook_box_html`: Build the complete ready-to-use "' . (string) ( $brief['playbook_type'] ?? 'Actionable Checklist' ) . '" readers can immediately copy or apply (semantic HTML `<h3>`, `<p>`, `<ol><li>` or `<div class="vtsae-table-wrap"><table>...`, no outer wrapper div).';
+		$lines[] = '3. `section_4_html`: Fully develop H2 #4 following: ' . $sec4_json . ' covering real-world mistakes, root causes, fixes, and weekly KPIs.';
+		$lines[] = '4. `expert_box_html`: Practitioner callout starting with `<p><strong>Field Notes (' . $brand_name . '):</strong></p>` plus 1 concise insight paragraph and a 3-item `<ul>` of non-obvious implementation takeaways.';
+		$lines[] = '5. `inline_cta_html`: Short 2-sentence contextual offer aligned to the article topic incorporating: "' . $cta_note . '" (no outer wrapper div).';
+		$lines[] = '6. `conclusion_html`: Start with `<h2>` conclusion heading in ' . $lang . ', summarize 3 concrete next actions for this week, and naturally reference "' . $cta_note . '".';
+		$lines[] = '7. `faqs`: Exactly 5 practical technical Q&A pairs in ' . $lang . ' (`[{"q":"...","a":"..."}]`, each answer 3-4 informative sentences with concrete guidance; zero self-promotional filler questions).';
+		$lines[] = '';
+		$lines[] = 'RETURN ONLY ONE VALID JSON OBJECT:';
+		$lines[] = '{"section_3_html":"<h2>...</h2>...","playbook_box_html":"<h3>...</h3>...","section_4_html":"<h2>...</h2>...","expert_box_html":"<p><strong>...</strong></p>...","inline_cta_html":"<strong>...</strong><p>...</p>","conclusion_html":"<h2>...</h2>...","faqs":[{"q":"...","a":"..."}]}';
+
+		$res = VTSAE_AI_Client::generate_json(
+			implode( "\n", $lines ),
+			$settings,
+			array(
+				'role'        => 'draft',
+				'temperature' => 0.7,
+				'max_tokens'  => 7000,
+				'timeout'     => 110,
+			)
+		);
+
+		if ( is_wp_error( $res ) ) {
+			return $res;
+		}
+		if ( empty( $res['section_3_html'] ) || empty( $res['section_4_html'] ) ) {
+			return new WP_Error( 'part_b_incomplete', __( 'Pass 3 did not return both H2 #3 and H2 #4 sections.', 'vts-auto-editorial-ai' ) );
+		}
+		return $res;
+	}
+
+	/**
+	 * Auto-Deepen Quality Gate: adds a worked numerical scenario when a 4-pass draft is under target depth.
+	 *
+	 * @param array<string, mixed> $brief    Editorial brief.
+	 * @param array<string, mixed> $settings Plugin settings.
+	 * @return string
+	 */
+	private static function quality_gate_expand_pass( $brief, $settings ) {
+		$lang   = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+		$prompt = implode(
+			"\n",
+			array(
+				'The draft article "' . (string) $brief['title'] . '" in ' . $lang . ' needs a deeper practical illustration.',
+				'Write ONE worked real-world scenario wrapped in `<h3>...</h3>` plus `<p>` and `<ul><li>` (350-450 words in ' . $lang . ') demonstrating how a real team applies "' . (string) ( $brief['focus_keyword'] ?? $brief['title'] ) . '" with before-and-after metrics, timeline, and concrete trade-offs. Zero decorative emojis.',
+				'Return ONLY JSON: {"extra_html": "<h3>...</h3>..."}',
+			)
+		);
+
+		$res = VTSAE_AI_Client::generate_json(
+			$prompt,
+			$settings,
+			array(
+				'role'        => 'draft',
+				'temperature' => 0.65,
+				'max_tokens'  => 2000,
+				'timeout'     => 50,
+			)
+		);
+		return ( ! is_wp_error( $res ) && ! empty( $res['extra_html'] ) ) ? trim( (string) $res['extra_html'] ) : '';
+	}
+
+	/**
+	 * Build Fast Single-Pass JSON prompt when Deep 4-Pass mode is disabled.
+	 *
+	 * @param array<string, string> $topic          Topic array.
+	 * @param array<string, string> $blueprint      Blueprint array.
+	 * @param array<string, mixed>  $cat_context    Category context.
+	 * @param string                $grounded_facts Grounded search facts.
+	 * @param array<string, mixed>  $settings       Plugin settings.
+	 * @param int                   $img_count      Target image count.
+	 * @param array<string, mixed>  $visual_bundle  Photography slot bundle.
+	 * @return string
+	 */
+	private static function build_single_pass_prompt( $topic, $blueprint, $cat_context, $grounded_facts, $settings, $img_count, $visual_bundle = array() ) {
+		$lang          = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
+		$brand_name    = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
+		$brand_context = ! empty( $settings['brand_context'] ) ? sanitize_textarea_field( (string) $settings['brand_context'] ) : 'Digital growth, technology, and practical business optimization';
+		$cta_note      = ! empty( $settings['cta_text'] ) ? sanitize_text_field( (string) $settings['cta_text'] ) : ( 'Visit ' . $brand_name . ' for tailored guidance.' );
+		$kb_text       = trim( (string) ( $settings['brand_knowledge_base'] ?? '' ) );
+		$cur_year      = wp_date( 'Y' );
+
+		$links_txt = self::format_internal_links_list( $cat_context['internal_links'], $settings );
+
+		$visual_directives = '';
+		if ( ! empty( $visual_bundle['slots'] ) ) {
+			foreach ( $visual_bundle['slots'] as $s_idx => $slot ) {
+				$num                = $s_idx + 1;
+				$role               = ( 0 === $s_idx ) ? 'Featured Image' : ( 'In-Article Image #' . $s_idx );
+				$visual_directives .= '    * Image #' . $num . ' (' . $role . '): ' . $slot['scene_directive'] . ' | Lighting: ' . $slot['lighting'] . "\n";
+			}
+		}
+
+		$source_instruction = ( 'rss' === $topic['type'] && ! empty( $topic['rss_context'] ) )
+			? "REFERENCE SOURCE TO SYNTHESIZE ORIGINALLY (do not copy verbatim):\n" . $topic['rss_context']
+			: 'PRIMARY TARGET SEO TOPIC / KEYWORD: "' . $topic['keyword'] . '"';
+
+		$lines = array(
+			'You are the Managing Editorial Director for "' . $brand_name . '" (Niche Context: ' . $brand_context . ').',
+			'TARGET OUTPUT LANGUAGE: ' . $lang . ' (except `subject_scene_en` in `photos`, which must stay in English). Zero decorative emojis.',
+			'',
+			$source_instruction,
+			'Category: "' . $cat_context['child_name'] . '" (Parent: "' . $cat_context['parent_name'] . '"). Year: ' . $cur_year . '.',
+			'Editorial Blueprint: ' . $blueprint['label'] . ' - ' . $blueprint['guide'],
+		);
+
+		if ( '' !== $grounded_facts ) {
+			$lines[] = '';
+			$lines[] = 'VERIFIED FACTS: ' . $grounded_facts;
+		}
+		if ( '' !== $kb_text ) {
+			$lines[] = '';
+			$lines[] = 'BRAND KNOWLEDGE BASE: ' . $kb_text;
+		}
+
+		$lines[] = '';
+		$lines[] = 'VERIFIED INTERNAL LINKS (weave 2-3 naturally; never invent URLs):';
+		$lines[] = $links_txt;
+		$lines[] = 'QUALITY REQUIREMENTS (1,400-1,800 words, high information gain, short readable paragraphs):';
+		$lines[] = 'Return ONLY ONE valid JSON object with keys: `focus_keyword`, `focus_keywords`, `title`, `slug`, `seo_title`, `seo_desc`, `excerpt`, `intro_html`, `direct_answer_html`, `body_html_part1` (with 1 comparison `<div class="vtsae-table-wrap"><table>...</table></div>`), `body_html_part2` (concluding with `<h2>` conclusion referencing "' . $cta_note . '"), `expert_box_html`, `faqs` (4-5 objects with `q` and `a`), `diagram_spec` (`type` in hub_spoke|timeline|funnel|before_after|pillars, `badge`, `title`, `subtitle`, `nodes`, `slug`, `alt`, `caption`), and `photos` (' . $img_count . ' items matching: ' . $visual_directives . ' each with `slug`, `alt`, `caption`, `subject_scene_en`).';
+
+		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Assemble 4-pass structured prose HTML with clean figure placement markers.
+	 *
+	 * @param array<string, mixed> $brief  Pass 1 output.
+	 * @param array<string, mixed> $part_a Pass 2 output.
+	 * @param array<string, mixed> $part_b Pass 3 output.
+	 * @return string
+	 */
+	private static function assemble_deep_html_with_markers( $brief, $part_a, $part_b ) {
+		$allowed = self::get_rich_kses_allowed();
+		$html    = '';
+
+		if ( ! empty( $brief['key_stats'] ) && is_array( $brief['key_stats'] ) ) {
+			$items = array_slice( $brief['key_stats'], 0, 3 );
+			if ( count( $items ) >= 2 ) {
+				$html .= "<div class=\"vtsae-key-stat-strip\">\n";
+				foreach ( $items as $st ) {
+					$v = trim( wp_strip_all_tags( (string) ( $st['val'] ?? '' ) ) );
+					$l = trim( wp_strip_all_tags( (string) ( $st['label'] ?? '' ) ) );
+					if ( '' !== $v && '' !== $l ) {
+						$html .= '<div class="vtsae-ks-item"><strong>' . esc_html( $v ) . '</strong><span>' . esc_html( $l ) . "</span></div>\n";
+					}
+				}
+				$html .= "</div>\n\n";
+			}
+		}
+
+		if ( ! empty( $part_a['intro_html'] ) ) {
+			$html .= wp_kses( (string) $part_a['intro_html'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $part_a['direct_answer_html'] ) ) {
+			$html .= '<div class="vtsae-direct-answer">' . wp_kses( (string) $part_a['direct_answer_html'], $allowed ) . "</div>\n\n";
+		}
+		if ( ! empty( $part_a['section_1_html'] ) ) {
+			$html .= wp_kses( (string) $part_a['section_1_html'], $allowed ) . "\n\n";
+		}
+		$html .= "<!--VTSAE_DIAGRAM_SLOT-->\n\n";
+
+		if ( ! empty( $part_a['section_2_html'] ) ) {
+			$html .= wp_kses( (string) $part_a['section_2_html'], $allowed ) . "\n\n";
+		}
+		$html .= "<!--VTSAE_EXPAND_ANCHOR-->\n\n";
+
+		if ( ! empty( $part_b['section_3_html'] ) ) {
+			$html .= wp_kses( (string) $part_b['section_3_html'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $part_b['playbook_box_html'] ) ) {
+			$html .= '<div class="vtsae-playbook-box"><div class="vtsae-pb-badge">' . esc_html__( 'Actionable Playbook', 'vts-auto-editorial-ai' ) . '</div>' . wp_kses( (string) $part_b['playbook_box_html'], $allowed ) . "</div>\n\n";
+		}
+		$html .= "<!--VTSAE_PHOTO2_SLOT-->\n\n";
+
+		if ( ! empty( $part_b['inline_cta_html'] ) ) {
+			$html .= '<div class="vtsae-inline-cta">' . wp_kses( (string) $part_b['inline_cta_html'], $allowed ) . "</div>\n\n";
+		}
+		if ( ! empty( $part_b['section_4_html'] ) ) {
+			$html .= wp_kses( (string) $part_b['section_4_html'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $part_b['expert_box_html'] ) ) {
+			$html .= '<div class="vtsae-expert-box">' . wp_kses( (string) $part_b['expert_box_html'], $allowed ) . "</div>\n\n";
+		}
+		if ( ! empty( $part_b['conclusion_html'] ) ) {
+			$html .= wp_kses( (string) $part_b['conclusion_html'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $part_b['faqs'] ) && is_array( $part_b['faqs'] ) ) {
+			$html .= self::render_faq_block( $part_b['faqs'] );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Assemble single-pass article HTML with clean figure placement markers.
+	 *
+	 * @param array<string, mixed> $article Parsed JSON article.
+	 * @return string
+	 */
+	private static function assemble_single_pass_html_with_markers( $article ) {
+		$allowed = self::get_rich_kses_allowed();
+		$html    = '';
+
+		if ( ! empty( $article['intro_html'] ) ) {
+			$html .= wp_kses( (string) $article['intro_html'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $article['direct_answer_html'] ) ) {
+			$html .= '<div class="vtsae-direct-answer">' . wp_kses( (string) $article['direct_answer_html'], $allowed ) . "</div>\n\n";
+		}
+		if ( ! empty( $article['body_html_part1'] ) ) {
+			$html .= wp_kses( (string) $article['body_html_part1'], $allowed ) . "\n\n";
+		}
+		$html .= "<!--VTSAE_DIAGRAM_SLOT-->\n\n";
+		if ( ! empty( $article['expert_box_html'] ) ) {
+			$html .= '<div class="vtsae-expert-box">' . wp_kses( (string) $article['expert_box_html'], $allowed ) . "</div>\n\n";
+		}
+		$html .= "<!--VTSAE_PHOTO2_SLOT-->\n\n";
+		if ( ! empty( $article['body_html_part2'] ) ) {
+			$html .= wp_kses( (string) $article['body_html_part2'], $allowed ) . "\n\n";
+		}
+		if ( ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ) {
+			$html .= self::render_faq_block( $article['faqs'] );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Render semantic <details> FAQ accordion HTML.
+	 *
+	 * @param array<int, array<string, string>> $faqs FAQ entries.
+	 * @return string
+	 */
+	private static function render_faq_block( $faqs ) {
+		$html = '<h2>' . esc_html__( 'Frequently Asked Questions', 'vts-auto-editorial-ai' ) . "</h2>\n<div class=\"vtsae-post-faq\">\n";
+		foreach ( array_slice( $faqs, 0, 5 ) as $i => $fq ) {
+			if ( empty( $fq['q'] ) || empty( $fq['a'] ) ) {
+				continue;
+			}
+			$open  = ( 0 === $i ) ? ' open' : '';
+			$num   = $i + 1;
+			$html .= '<details' . $open . '><summary>' . absint( $num ) . '. ' . esc_html( wp_strip_all_tags( (string) $fq['q'] ) ) . '</summary><p>' . esc_html( wp_strip_all_tags( (string) $fq['a'] ) ) . "</p></details>\n";
+		}
+		$html .= "</div>\n";
+		return $html;
+	}
+
+	/**
+	 * Replace placeholder markers with semantic <figure> tags (with fallback if LLM stripped HTML comments).
+	 *
+	 * @param string                           $html         Prose HTML.
+	 * @param array<int, array<string, mixed>> $built_images Built image descriptors.
+	 * @return string
+	 */
+	private static function inject_figures_into_markers( $html, $built_images ) {
+		$fig1 = '';
+		if ( ! empty( $built_images[1]['url'] ) ) {
+			$i1   = $built_images[1];
+			$cls1 = ! empty( $i1['attach_id'] ) ? ' class="wp-image-' . absint( $i1['attach_id'] ) . '"' : '';
+			$fig1 = '<figure class="wp-block-image size-large vtsae-diagram-figure"><img' . $cls1 . ' src="' . esc_url( (string) $i1['url'] ) . '" alt="' . esc_attr( (string) $i1['alt'] ) . '" width="1200" height="750" loading="lazy" decoding="async"><figcaption>' . esc_html( (string) $i1['caption'] ) . "</figcaption></figure>\n\n";
+		}
+
+		$fig2 = '';
+		if ( ! empty( $built_images[2]['url'] ) ) {
+			$i2   = $built_images[2];
+			$cls2 = ! empty( $i2['attach_id'] ) ? ' class="wp-image-' . absint( $i2['attach_id'] ) . '"' : '';
+			$fig2 = '<figure class="wp-block-image size-large"><img' . $cls2 . ' src="' . esc_url( (string) $i2['url'] ) . '" alt="' . esc_attr( (string) $i2['alt'] ) . '" width="1200" height="750" loading="lazy" decoding="async"><figcaption>' . esc_html( (string) $i2['caption'] ) . "</figcaption></figure>\n\n";
+		}
+
+		if ( '' !== $fig1 ) {
+			if ( false !== strpos( $html, '<!--VTSAE_DIAGRAM_SLOT-->' ) ) {
+				$html = str_replace( '<!--VTSAE_DIAGRAM_SLOT-->', $fig1, $html );
+			} else {
+				$html = (string) preg_replace( '/(<h2\b)/i', $fig1 . '$1', $html, 1 );
+			}
+		} else {
+			$html = str_replace( '<!--VTSAE_DIAGRAM_SLOT-->', '', $html );
+		}
+
+		if ( '' !== $fig2 ) {
+			if ( false !== strpos( $html, '<!--VTSAE_PHOTO2_SLOT-->' ) ) {
+				$html = str_replace( '<!--VTSAE_PHOTO2_SLOT-->', $fig2, $html );
+			} elseif ( false !== strpos( $html, '<div class="vtsae-expert-box">' ) ) {
+				$html = str_replace( '<div class="vtsae-expert-box">', $fig2 . '<div class="vtsae-expert-box">', $html );
+			} else {
+				$html .= "\n" . $fig2;
+			}
+		} else {
+			$html = str_replace( '<!--VTSAE_PHOTO2_SLOT-->', '', $html );
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Persist featured image, attachments, Rank Math/Yoast SEO metadata, FAQs, and content quality scores.
+	 *
+	 * @param int                  $post_id       WordPress Post ID.
+	 * @param array<string, mixed> $built         Pipeline result payload.
+	 * @param array<string, mixed> $cat_context   Category context.
+	 * @param string               $chosen_bp_key Selected blueprint key.
+	 * @param string               $source_label  Human-readable source label.
+	 * @param array<string, mixed> $settings      Plugin settings.
+	 * @return void
+	 */
+	private static function persist_post_assets_and_meta( $post_id, $built, $cat_context, $chosen_bp_key, $source_label, $settings ) {
+		$brand_name = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
+
+		if ( ! empty( $built['built_images'][0]['attach_id'] ) ) {
+			set_post_thumbnail( $post_id, absint( $built['built_images'][0]['attach_id'] ) );
+		}
+		foreach ( (array) $built['built_images'] as $bi ) {
+			if ( ! empty( $bi['attach_id'] ) ) {
+				wp_update_post(
+					array(
+						'ID'          => absint( $bi['attach_id'] ),
+						'post_parent' => $post_id,
+					)
+				);
+			}
+		}
+
+		$seo_title  = ! empty( $built['seo_title'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $built['seo_title'] ) ) : ( $built['clean_title'] . ' | ' . $brand_name );
+		$seo_desc   = ! empty( $built['seo_desc'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $built['seo_desc'] ) ) : $built['clean_excerpt'];
+		$seo_desc   = mb_substr( $seo_desc, 0, 158, 'UTF-8' );
+		$focus_kws  = sanitize_text_field( (string) $built['focus_keywords'] );
+		$primary_kw = sanitize_text_field( (string) $built['focus_keyword'] );
+
+		if ( empty( $built['keep_existing_seo_title'] ) || '' === trim( (string) get_post_meta( $post_id, 'rank_math_title', true ) ) ) {
+			update_post_meta( $post_id, 'rank_math_title', $seo_title );
+		}
 		update_post_meta( $post_id, 'rank_math_description', $seo_desc );
 		update_post_meta( $post_id, 'rank_math_focus_keyword', $focus_kws );
 		update_post_meta( $post_id, 'rank_math_primary_category', absint( $cat_context['primary_cat_id'] ) );
 
-		// Yoast SEO meta keys.
-		update_post_meta( $post_id, '_yoast_wpseo_title', $seo_title );
+		if ( empty( $built['keep_existing_seo_title'] ) || '' === trim( (string) get_post_meta( $post_id, '_yoast_wpseo_title', true ) ) ) {
+			update_post_meta( $post_id, '_yoast_wpseo_title', $seo_title );
+		}
 		update_post_meta( $post_id, '_yoast_wpseo_metadesc', $seo_desc );
 		update_post_meta( $post_id, '_yoast_wpseo_focuskw', $primary_kw );
 
-		// Plugin provenance meta.
-		update_post_meta( $post_id, '_vtsae_blueprint', $chosen_bp_key );
-		update_post_meta( $post_id, '_vtsae_source', sanitize_text_field( $topic['source_label'] ) );
+		update_post_meta( $post_id, '_vtsae_blueprint', sanitize_key( $chosen_bp_key ) );
+		update_post_meta( $post_id, '_vtsae_source', sanitize_text_field( $source_label ) );
+		update_post_meta( $post_id, '_vtsae_word_count', absint( $built['word_count'] ) );
+		update_post_meta( $post_id, '_vtsae_human_score', absint( $built['human_score'] ) );
+		update_post_meta( $post_id, '_vtsae_version', '2.0' );
 
-		if ( ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ) {
+		if ( ! empty( $built['faqs'] ) && is_array( $built['faqs'] ) ) {
 			$clean_faqs = array();
-			foreach ( $article['faqs'] as $fq ) {
+			foreach ( $built['faqs'] as $fq ) {
 				if ( ! empty( $fq['q'] ) && ! empty( $fq['a'] ) ) {
 					$clean_faqs[] = array(
 						'q' => sanitize_text_field( wp_strip_all_tags( (string) $fq['q'] ) ),
@@ -314,33 +977,206 @@ class VTSAE_Generator {
 				update_post_meta( $post_id, '_vtsae_post_faqs', $clean_faqs );
 			}
 		}
+	}
 
-		self::mark_topic_completed( $topic, $post_id );
+	/**
+	 * Create a subject-first 1200x750 WebP AI photo with optional Vision Self-Check retry and pure-GD Diagram/Infographic fallback.
+	 *
+	 * @param array<string, mixed> $spec        Photo specification.
+	 * @param array<string, mixed> $brief       Editorial brief.
+	 * @param array<string, mixed> $cat_context Category context.
+	 * @param int                  $idx         Image slot index.
+	 * @param bool                 $watermark   Whether to stamp subtle site badge.
+	 * @param string               $brand_name  Site brand label.
+	 * @param array<string, mixed> $settings    Plugin settings.
+	 * @return array<string, mixed>
+	 */
+	private static function create_subject_first_ai_image( $spec, $brief, $cat_context, $idx, $watermark, $brand_name, $settings ) {
+		if ( ! function_exists( 'imagecreatetruecolor' ) || ! function_exists( 'imagewebp' ) ) {
+			return array(
+				'attach_id' => 0,
+				'url'       => '',
+				'engine'    => 'none',
+			);
+		}
 
-		$permalink   = get_permalink( $post_id );
-		$images_info = sprintf(
-			/* translators: 1: number of AI images, 2: number of GD infographic images. */
-			__( 'Visuals: %1$d AI + %2$d WebP Infographic', 'vts-auto-editorial-ai' ),
-			$ai_img_hits,
-			$gd_img_hits
+		$subject = trim( (string) ( $spec['subject_scene_en'] ?? ( $spec['ai_prompt'] ?? '' ) ) );
+		if ( '' === $subject ) {
+			$subject = 'Modern commercial editorial photograph illustrating ' . $cat_context['child_name'] . ' workflow on a clean sunlit desk';
+		}
+
+		$styles      = array(
+			'bright natural morning window daylight, clean editorial color grading, shot on 35mm f/2.0 lens',
+			'soft diffused studio daylight, warm oak and slate palette, shot on 50mm f/1.8 lens',
+			'architectural daylight with shallow depth of field, commercial editorial style, 28mm f/2.0 lens',
+		);
+		$style_tail  = $styles[ ( crc32( (string) ( $brief['slug'] ?? 'post' ) . $idx ) & 0x7FFFFFFF ) % count( $styles ) ];
+		$full_prompt = rtrim( $subject, ' ,.' )
+			. ', ' . $style_tail
+			. ', authentic commercial editorial photography, strictly zero readable text, no letters, no garbled words, clean abstract visuals on screens only';
+
+		$gd_im  = null;
+		$engine = 'ai';
+		$alt    = ! empty( $spec['alt'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $spec['alt'] ) ) : sanitize_text_field( wp_strip_all_tags( (string) $brief['title'] ) );
+		$cap    = ! empty( $spec['caption'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $spec['caption'] ) ) : '';
+
+		// Tier 1: Configured AI Image Provider (Cloudflare / OpenAI / Gemini) + optional Vision Gate retry.
+		$gen_res = VTSAE_AI_Client::generate_image( $full_prompt, $settings );
+		if ( ! is_wp_error( $gen_res ) && ! empty( $gen_res['gd'] ) ) {
+			$cand_gd = self::crop_and_resize_1200x750( $gen_res['gd'] );
+			VTSAE_AI_Client::free_gd_image( $gen_res['gd'] );
+
+			$vis = VTSAE_AI_Client::evaluate_image_relevance( $cand_gd, (string) $brief['title'], $subject, $settings );
+			if ( empty( $vis['pass'] ) && ! empty( $vis['fix_hint'] ) ) {
+				$retry_prompt = rtrim( $subject, ' ,.' ) . ', ' . trim( (string) $vis['fix_hint'] ) . ', ' . $style_tail . ', photorealistic editorial photography, strictly zero readable text, no garbled words';
+				$retry_res    = VTSAE_AI_Client::generate_image( $retry_prompt, $settings );
+				if ( ! is_wp_error( $retry_res ) && ! empty( $retry_res['gd'] ) ) {
+					VTSAE_AI_Client::free_gd_image( $cand_gd );
+					$cand_gd = self::crop_and_resize_1200x750( $retry_res['gd'] );
+					VTSAE_AI_Client::free_gd_image( $retry_res['gd'] );
+				}
+			}
+			$gd_im = $cand_gd;
+		}
+
+		// Tier 2 Fallback: Pure PHP GD Knowledge Diagram or SaaS Editorial Infographic (zero API quota required).
+		if ( ! $gd_im ) {
+			$engine = 'gd_infographic';
+			if ( ! empty( $brief['diagram_spec'] ) && is_array( $brief['diagram_spec'] ) && 0 === $idx ) {
+				$gd_im = VTSAE_Diagram_Renderer::render_1200x750(
+					$brief['diagram_spec'],
+					array(
+						'cat_name'   => $cat_context['child_name'],
+						'brand_name' => $brand_name,
+					)
+				);
+			}
+			if ( ! $gd_im ) {
+				$gd_im = self::render_gd_editorial_infographic( $spec, $brief, $cat_context, $brand_name, $idx );
+			}
+		}
+
+		if ( ! $gd_im ) {
+			return array(
+				'attach_id' => 0,
+				'url'       => '',
+				'engine'    => 'none',
+			);
+		}
+
+		if ( $watermark && 'ai' === $engine && '' !== $brand_name ) {
+			self::stamp_site_brand_badge( $gd_im, $brand_name );
+		}
+
+		$slug = ! empty( $spec['slug'] ) ? sanitize_title( (string) $spec['slug'] ) : ( sanitize_title( (string) ( $brief['slug'] ?? 'article' ) ) . '-' . ( $idx + 1 ) );
+		return self::save_webp_attachment( $gd_im, $slug, $alt, $cap, $engine );
+	}
+
+	/**
+	 * Render and save the in-article 1200x750 WebP Knowledge Diagram (2x supersampled with Be Vietnam Pro fonts).
+	 *
+	 * @param array<string, mixed> $diag_spec   Diagram specification.
+	 * @param array<string, mixed> $brief       Editorial brief.
+	 * @param array<string, mixed> $cat_context Category context.
+	 * @param string               $brand_name  Site brand name.
+	 * @return array<string, mixed>
+	 */
+	private static function create_diagram_webp_image( $diag_spec, $brief, $cat_context, $brand_name ) {
+		if ( ! function_exists( 'imagewebp' ) ) {
+			return array(
+				'attach_id' => 0,
+				'url'       => '',
+				'engine'    => 'none',
+			);
+		}
+
+		if ( empty( $diag_spec ) || ! is_array( $diag_spec ) ) {
+			$diag_spec = array(
+				'type'     => 'timeline',
+				'badge'    => 'IMPLEMENTATION FRAMEWORK ' . wp_date( 'Y' ),
+				'title'    => mb_substr( (string) $brief['title'], 0, 55, 'UTF-8' ),
+				'subtitle' => $cat_context['child_name'] . ' - Structured Workflow',
+				'nodes'    => array(),
+			);
+		}
+
+		$gd_im = VTSAE_Diagram_Renderer::render_1200x750(
+			$diag_spec,
+			array(
+				'cat_name'   => $cat_context['child_name'],
+				'brand_name' => $brand_name,
+			)
+		);
+		if ( ! $gd_im ) {
+			return array(
+				'attach_id' => 0,
+				'url'       => '',
+				'engine'    => 'none',
+			);
+		}
+
+		$slug = ! empty( $diag_spec['slug'] ) ? sanitize_title( (string) $diag_spec['slug'] ) : ( 'diagram-' . sanitize_title( (string) ( $brief['slug'] ?? 'guide' ) ) );
+		$alt  = ! empty( $diag_spec['alt'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $diag_spec['alt'] ) ) : ( 'Framework diagram: ' . sanitize_text_field( (string) $brief['title'] ) );
+		$cap  = ! empty( $diag_spec['caption'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $diag_spec['caption'] ) ) : $alt;
+
+		return self::save_webp_attachment( $gd_im, $slug, $alt, $cap, 'diagram' );
+	}
+
+	/**
+	 * Encode any 1200x750 GD image to WebP and register it in the WordPress Media Library.
+	 *
+	 * @param mixed  $gd_im    GD image handle.
+	 * @param string $raw_slug Desired filename slug.
+	 * @param string $alt_text SEO alt attribute.
+	 * @param string $caption  Figure caption.
+	 * @param string $engine   Engine identifier ('ai' | 'diagram' | 'gd_infographic').
+	 * @return array<string, mixed>
+	 */
+	private static function save_webp_attachment( $gd_im, $raw_slug, $alt_text, $caption, $engine ) {
+		$upload  = wp_upload_dir();
+		$out_dir = trailingslashit( $upload['path'] );
+		wp_mkdir_p( $out_dir );
+
+		$filename = wp_unique_filename( $out_dir, sanitize_title( $raw_slug ) . '.webp' );
+		$dest     = $out_dir . $filename;
+
+		imagewebp( $gd_im, $dest, 88 );
+		VTSAE_AI_Client::free_gd_image( $gd_im );
+
+		$attach_id = wp_insert_attachment(
+			array(
+				'guid'           => trailingslashit( $upload['url'] ) . $filename,
+				'post_mime_type' => 'image/webp',
+				'post_title'     => $alt_text,
+				'post_name'      => pathinfo( $filename, PATHINFO_FILENAME ),
+				'post_excerpt'   => $caption,
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+			),
+			$dest
 		);
 
-		vtsae_log(
-			'success',
-			$clean_title,
-			sprintf( '%s | %s | %s | %s', $topic['source_label'], $blueprint['label'], $images_info, $post_status ),
-			$post_id
-		);
+		if ( is_wp_error( $attach_id ) || ! $attach_id ) {
+			return array(
+				'attach_id' => 0,
+				'url'       => '',
+				'engine'    => $engine,
+			);
+		}
+
+		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		$meta = wp_generate_attachment_metadata( $attach_id, $dest );
+		wp_update_attachment_metadata( $attach_id, $meta );
+		update_post_meta( $attach_id, '_wp_attachment_image_alt', $alt_text );
 
 		return array(
-			'post_id'      => absint( $post_id ),
-			'title'        => $clean_title,
-			'url'          => $permalink ? $permalink : admin_url( 'post.php?post=' . absint( $post_id ) . '&action=edit' ),
-			'edit_url'     => get_edit_post_link( $post_id, 'raw' ),
-			'source_label' => $topic['source_label'],
-			'blueprint'    => $blueprint['label'],
-			'images_info'  => $images_info,
-			'status'       => $post_status,
+			'attach_id' => absint( $attach_id ),
+			'url'       => (string) wp_get_attachment_url( $attach_id ),
+			'alt'       => $alt_text,
+			'caption'   => $caption,
+			'engine'    => $engine,
 		);
 	}
 
@@ -413,6 +1249,7 @@ class VTSAE_Generator {
 					'source_label' => 'Keyword Queue',
 				);
 			}
+			unset( $item );
 			if ( $changed ) {
 				update_option( VTSAE_OPT_QUEUE, $queue, false );
 			}
@@ -427,19 +1264,17 @@ class VTSAE_Generator {
 
 		return new WP_Error(
 			'no_topics_available',
-			__( 'No pending non-duplicate topics available. Please add new keywords to the Keyword Queue or enable an RSS feed.', 'vts-auto-editorial-ai' )
+			__( 'No pending non-duplicate topics available. Add keywords to the Keyword Queue or enable an RSS feed.', 'vts-auto-editorial-ai' )
 		);
 	}
 
 	/**
-	 * Fetch an unseen item from user-enabled RSS feeds via WordPress SimplePie.
+	 * Fetch an unseen item from administrator-enabled RSS feeds via WordPress SimplePie.
 	 *
-	 * @param array<int, string> $existing_fingerprints Existing post slug fingerprints.
+	 * @param array<int, string> $existing_fingerprints Existing post fingerprints.
 	 * @return array<string, string>|null
 	 */
 	private static function fetch_fresh_rss_topic( $existing_fingerprints ) {
-		require_once ABSPATH . WPINC . '/feed.php';
-
 		$feeds = get_option( VTSAE_OPT_FEEDS, array() );
 		if ( empty( $feeds ) || ! is_array( $feeds ) ) {
 			return null;
@@ -462,7 +1297,6 @@ class VTSAE_Generator {
 			return null;
 		}
 
-		// Randomize feed inspection order using wp_rand().
 		usort(
 			$enabled_feeds,
 			function () {
@@ -471,6 +1305,9 @@ class VTSAE_Generator {
 		);
 
 		foreach ( array_slice( $enabled_feeds, 0, 4 ) as $feed_cfg ) {
+			if ( ! function_exists( 'fetch_feed' ) ) {
+				require_once ABSPATH . WPINC . '/feed.php';
+			}
 			$rss = fetch_feed( esc_url_raw( (string) $feed_cfg['url'] ) );
 			if ( is_wp_error( $rss ) ) {
 				continue;
@@ -515,13 +1352,12 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Build normalized slug fingerprints from existing WordPress posts using standard WP APIs (zero raw SQL).
+	 * Build normalized slug fingerprints from existing WordPress posts using standard WP APIs.
 	 *
 	 * @return array<int, string>
 	 */
 	private static function get_existing_topic_fingerprints() {
-		$fps = array();
-
+		$fps      = array();
 		$post_ids = get_posts(
 			array(
 				'post_type'              => 'post',
@@ -561,7 +1397,7 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Check whether a candidate topic overlaps closely with an already published post.
+	 * Check whether a candidate topic overlaps closely with an existing post.
 	 *
 	 * @param string             $candidate    Candidate keyword or headline.
 	 * @param array<int, string> $fingerprints Existing normalized slugs.
@@ -596,6 +1432,30 @@ class VTSAE_Generator {
 	}
 
 	/**
+	 * Match keyword intent to the best editorial blueprint.
+	 *
+	 * @param string $text Keyword or title text.
+	 * @return string
+	 */
+	private static function pick_best_blueprint_for_keyword( $text ) {
+		$t = mb_strtolower( (string) $text, 'UTF-8' );
+		if ( preg_match( '/\b(?:checklist|audit|verify|review|criteria)\b/iu', $t ) ) {
+			return 'audit_checklist';
+		}
+		if ( preg_match( '/\b(?:mistake|error|fix|avoid|pitfall|wrong|fail)\b/iu', $t ) ) {
+			return 'mistakes_fixes';
+		}
+		if ( preg_match( '/\b(?:cost|price|pricing|roi|compare|comparison|vs|benchmark)\b/iu', $t ) ) {
+			return 'data_comparison';
+		}
+		if ( preg_match( '/\b(?:how|guide|step|setup|tutorial|build|create)\b/iu', $t ) ) {
+			return 'step_guide';
+		}
+		$keys = array_keys( self::get_editorial_blueprints() );
+		return $keys[ wp_rand( 0, count( $keys ) - 1 ) ];
+	}
+
+	/**
 	 * Return 5 distinct editorial outlines for natural content diversity.
 	 *
 	 * @return array<string, array<string, string>>
@@ -604,23 +1464,23 @@ class VTSAE_Generator {
 		return array(
 			'step_guide'      => array(
 				'label' => 'Step-by-Step Actionable Guide',
-				'guide' => 'Structure as a practical step-by-step implementation tutorial (Step 1, Step 2, Step 3...), complete with a summary HTML table and actionable pro tips.',
+				'guide' => 'Structure as a practical step-by-step implementation tutorial with concrete setup instructions, summary comparison table, and pro tips.',
 			),
 			'data_comparison' => array(
 				'label' => 'Data & ROI Comparison Analysis',
-				'guide' => 'Focus on cost-benefit analysis, industry benchmarks, and include an HTML <table> comparing outdated approaches versus modern optimized workflows.',
+				'guide' => 'Focus on cost-benefit analysis, measurable benchmarks, and include an HTML comparison table contrasting legacy methods with modern workflows.',
 			),
 			'mistakes_fixes'  => array(
 				'label' => 'Common Mistakes & Proven Fixes',
-				'guide' => 'Examine 5 to 7 costly real-world mistakes practitioners make on this topic, explaining the root cause and exact step-by-step fix for each.',
+				'guide' => 'Examine 5 to 7 real-world mistakes practitioners make, detailing root causes and exact corrective steps.',
 			),
 			'audit_checklist' => array(
 				'label' => 'Comprehensive Audit Checklist',
-				'guide' => 'Present an end-to-end quality audit checklist and evaluation rubric with clear pass/fail criteria table so readers can benchmark their own setup.',
+				'guide' => 'Present an end-to-end technical audit checklist and evaluation rubric with clear pass/fail criteria.',
 			),
 			'case_strategy'   => array(
 				'label' => 'Strategic Growth Framework',
-				'guide' => 'Write from a senior consultant perspective focusing on user journey, conversion optimization, measurable KPIs, and sustainable long-term growth.',
+				'guide' => 'Write from a senior advisor perspective focusing on customer journey, conversion optimization, measurable KPIs, and sustainable execution.',
 			),
 		);
 	}
@@ -628,10 +1488,11 @@ class VTSAE_Generator {
 	/**
 	 * Resolve WordPress category hierarchy and gather live internal URLs for contextual linking.
 	 *
-	 * @param string $cat_slug Target category slug.
+	 * @param string $cat_slug        Target category slug.
+	 * @param int    $exclude_post_id Optional post ID to exclude when upgrading in place.
 	 * @return array<string, mixed>
 	 */
-	private static function resolve_category_context( $cat_slug ) {
+	private static function resolve_category_context( $cat_slug, $exclude_post_id = 0 ) {
 		$child_term = get_term_by( 'slug', $cat_slug, 'category' );
 		if ( ! $child_term || is_wp_error( $child_term ) ) {
 			$default_id = (int) get_option( 'default_category', 1 );
@@ -675,16 +1536,19 @@ class VTSAE_Generator {
 			}
 		}
 
-		$rel_posts = get_posts(
-			array(
-				'post_type'              => 'post',
-				'post_status'            => 'publish',
-				'posts_per_page'         => 3,
-				'cat'                    => $primary_id,
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-			)
+		$query_args = array(
+			'post_type'              => 'post',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 4,
+			'cat'                    => $primary_id,
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
 		);
+		if ( $exclude_post_id > 0 ) {
+			$query_args['post__not_in'] = array( absint( $exclude_post_id ) ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Small bounded exclusion of single current post.
+		}
+
+		$rel_posts = get_posts( $query_args );
 		foreach ( $rel_posts as $rp ) {
 			$links[] = array(
 				'anchor' => wp_specialchars_decode( $rp->post_title ),
@@ -703,167 +1567,32 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Build structured E-E-A-T JSON generation prompt in the user's configured output language.
+	 * Format verified internal links for prompt injection.
 	 *
-	 * @param array<string, string> $topic         Picked topic array.
-	 * @param array<string, string> $blueprint     Selected editorial blueprint.
-	 * @param array<string, mixed>  $cat_context   Category and internal link data.
-	 * @param array<string, mixed>  $settings      Plugin settings.
-	 * @param int                   $img_count     Number of images to generate.
-	 * @param array<string, mixed>  $visual_bundle Selected photography archetypes.
+	 * @param array<int, array<string, string>> $links    Link entries.
+	 * @param array<string, mixed>              $settings Plugin settings.
 	 * @return string
 	 */
-	private static function build_article_prompt( $topic, $blueprint, $cat_context, $settings, $img_count, $visual_bundle = array() ) {
-		$lang          = ! empty( $settings['output_language'] ) ? sanitize_text_field( (string) $settings['output_language'] ) : 'English';
-		$brand_name    = ! empty( $settings['brand_name'] ) ? sanitize_text_field( (string) $settings['brand_name'] ) : get_bloginfo( 'name' );
-		$brand_context = ! empty( $settings['brand_context'] ) ? sanitize_textarea_field( (string) $settings['brand_context'] ) : 'Digital growth, technology, and practical business optimization';
-		$cta_note      = ! empty( $settings['cta_text'] ) ? sanitize_text_field( (string) $settings['cta_text'] ) : "Visit {$brand_name} for tailored guidance.";
-		$cur_year      = wp_date( 'Y' );
-
-		$links_txt = '';
-		foreach ( $cat_context['internal_links'] as $lk ) {
-			$links_txt .= "- {$lk['anchor']}: {$lk['url']}\n";
-		}
-		if ( empty( $links_txt ) ) {
-			$links_txt = '- ' . $brand_name . ': ' . home_url( '/' ) . "\n";
-		}
-
-		$visual_directives = '';
-		if ( ! empty( $visual_bundle['slots'] ) ) {
-			foreach ( $visual_bundle['slots'] as $s_idx => $slot ) {
-				$num                = $s_idx + 1;
-				$role               = ( 0 === $s_idx ) ? 'Featured Image' : "In-Article Image #{$s_idx}";
-				$visual_directives .= "    * Image #{$num} ({$role}): {$slot['scene_directive']} | Lighting: {$slot['lighting']}\n";
+	private static function format_internal_links_list( $links, $settings ) {
+		$out = '';
+		foreach ( $links as $lk ) {
+			if ( ! empty( $lk['anchor'] ) && ! empty( $lk['url'] ) ) {
+				$out .= '- ' . $lk['anchor'] . ': ' . $lk['url'] . "\n";
 			}
 		}
-
-		if ( 'rss' === $topic['type'] && ! empty( $topic['rss_context'] ) ) {
-			$source_instruction = "REFERENCE INDUSTRY SOURCE TO SYNTHESIZE & EXPAND INTO AN ORIGINAL IN-DEPTH ARTICLE (DO NOT translate or copy verbatim; write a 100% original, deeply analytical 1,400–1,800 word guide accurately preserving factual technical details):\n" . $topic['rss_context'] . "\n";
-		} else {
-			$source_instruction = "PRIMARY TARGET SEO TOPIC / KEYWORD: \"{$topic['keyword']}\"\n";
+		if ( '' === $out ) {
+			$brand = ! empty( $settings['brand_name'] ) ? (string) $settings['brand_name'] : get_bloginfo( 'name' );
+			$out   = '- ' . $brand . ': ' . home_url( '/' ) . "\n";
 		}
-
-		$prompt_lines = array(
-			'You are the Managing Editorial Director for "' . $brand_name . '" (Expertise & Niche Context: ' . $brand_context . ').',
-			'TARGET OUTPUT LANGUAGE FOR ALL ARTICLE FIELDS: **' . $lang . '** (except `ai_prompt` and `badge_tag` inside `images`, which must remain in English).',
-			'',
-			$source_instruction,
-			'Target Category: "' . $cat_context['child_name'] . '" (Parent: "' . $cat_context['parent_name'] . '"). Current Year: **' . $cur_year . '** (if referencing a year, use ' . $cur_year . ').',
-			'Mandatory Editorial Blueprint: **' . $blueprint['label'] . '** — ' . $blueprint['guide'],
-			'',
-			'VERIFIED INTERNAL LINKS ON THIS WEBSITE (Naturally weave 2–3 contextual `<a href="...">natural anchor text</a>` links from this exact list inside `body_html_part1` or `body_html_part2`; never invent fake URLs):',
-			$links_txt,
-			'GOOGLE E-E-A-T & AI OVERVIEW QUALITY REQUIREMENTS (Total length ~1,400–1,800 words, high information gain, mobile-friendly short paragraphs):',
-			'1. `focus_keyword`: Primary target keyword phrase in ' . $lang . ' (3–6 words, lowercase).',
-			'2. `focus_keywords`: Comma-separated string of 3 keywords (primary keyword + 2 semantic secondary keywords).',
-			'3. `title`: Compelling H1 headline in ' . $lang . ' containing `focus_keyword` near the beginning (55–70 characters).',
-			'4. `slug`: Clean URL-safe lowercase hyphenated slug (4–8 words).',
-			'5. `seo_title`: Search title (50–60 characters, ending with `| ' . $brand_name . '`).',
-			'6. `seo_desc`: Meta description (140–156 characters) including `focus_keyword` and clear reader value.',
-			'7. `excerpt`: Two-sentence summary in ' . $lang . ' (30–45 words).',
-			'8. `intro_html`: Engaging opening `<p>...</p>` (3–4 sentences) addressing the reader\'s core problem.',
-			'9. `direct_answer_html`: Concise 45–60 word direct definition/answer snippet in ' . $lang . ' (bolding the primary keyword with `<strong>`, no outer wrapper div) optimized for Featured Snippets and AI Overviews.',
-			'10. `body_html_part1`: First half of body in clean semantic HTML (`<h2>`, `<h3>`, `<p>`, `<ul><li>`, `<ol><li>`, plus 1 structured comparison/summary HTML `<table>` wrapped in `<div class="vtsae-table-wrap"><table><thead>...</thead><tbody>...</tbody></table></div>`).',
-			'11. `body_html_part2`: Second half of body in clean semantic HTML (`<h2>`, `<h3>`, `<p>`, `<ul><li>`), concluding with an actionable `<h2>` conclusion section that naturally incorporates: "' . $cta_note . '".',
-			'12. `expert_box_html`: Practical first-hand editorial callout `<p><strong>Editorial Pro Tip (' . $brand_name . '):</strong></p><p>...</p><ul><li>...</li></ul>` sharing 2–3 concrete field insights for Information Gain.',
-			'13. `faqs`: Array of 4 helpful Q&A pairs in ' . $lang . ': `[{"q": "...", "a": "..."}]`.',
-			'14. `images`: Array of ' . $img_count . ' distinct image objects matching these exact camera & lighting directions:',
-			$visual_directives,
-			'    - `slug`: URL-safe image filename slug without extension.',
-			'    - `alt`: Descriptive SEO alt text in ' . $lang . ' (10–20 words).',
-			'    - `caption`: Helpful figure caption in ' . $lang . ' (12–22 words).',
-			'    - `ai_prompt`: Detailed English photography prompt (55–85 words) following the assigned scene and lighting; end strictly with: "strictly zero text, no words, no letters, clean visual icons only".',
-			'    - `badge_tag`: Short 2–3 word uppercase English tag (e.g. `SEO STRATEGY`, `UX BENCHMARK`).',
-			'    - `headline`: Short 3–5 word visual title in ' . $lang . '.',
-			'    - `kpi1_label`, `kpi1_val`, `kpi2_label`, `kpi2_val`: Two concise metric badges (e.g. `"CORE VITALS"`, `"< 0.8s LCP"`).',
-			'',
-			'RETURN ONLY ONE VALID JSON OBJECT MATCHING THE EXACT KEYS ABOVE (no markdown code fences).',
-		);
-
-		return implode( "\n", $prompt_lines );
+		return $out;
 	}
 
 	/**
-	 * Call Google Gemini text models with automatic fallback cascade and JSON extraction.
+	 * Allowed HTML tags for sanitized editorial output (including details/summary/figure).
 	 *
-	 * @param string $api_key         Google Gemini API key.
-	 * @param string $preferred_model Preferred Gemini text model ID.
-	 * @param string $prompt          Structured prompt string.
-	 * @return array<string, mixed>|WP_Error
+	 * @return array<string, mixed>
 	 */
-	private static function generate_article_json_with_fallback( $api_key, $preferred_model, $prompt ) {
-		$cascade = array_values(
-			array_unique(
-				array_filter(
-					array(
-						$preferred_model,
-						'gemini-2.5-flash',
-						'gemini-2.5-flash-lite',
-						'gemini-flash-latest',
-					)
-				)
-			)
-		);
-
-		$last_error = '';
-		foreach ( $cascade as $model ) {
-			$payload = array(
-				'contents'         => array(
-					array(
-						'parts' => array( array( 'text' => $prompt ) ),
-					),
-				),
-				'generationConfig' => array(
-					'temperature'      => 0.65,
-					'responseMimeType' => 'application/json',
-				),
-			);
-
-			$res = self::call_gemini_raw( $api_key, $model, $payload, 90 );
-			if ( is_wp_error( $res ) ) {
-				$last_error = "[{$model}] " . $res->get_error_message();
-				continue;
-			}
-
-			$raw_text = '';
-			$parts    = isset( $res['candidates'][0]['content']['parts'] ) ? $res['candidates'][0]['content']['parts'] : array();
-			foreach ( $parts as $p ) {
-				if ( isset( $p['text'] ) && empty( $p['thought'] ) ) {
-					$raw_text .= $p['text'];
-				}
-			}
-
-			$raw_text = trim( $raw_text );
-			$raw_text = (string) preg_replace( '/^```(?:json)?\s*/i', '', $raw_text );
-			$raw_text = (string) preg_replace( '/\s*```$/', '', $raw_text );
-
-			$parsed = json_decode( $raw_text, true );
-			if ( ! is_array( $parsed ) ) {
-				$first = strpos( $raw_text, '{' );
-				$last  = strrpos( $raw_text, '}' );
-				if ( false !== $first && false !== $last && $last > $first ) {
-					$parsed = json_decode( substr( $raw_text, $first, $last - $first + 1 ), true );
-				}
-			}
-
-			if ( is_array( $parsed ) && ! empty( $parsed['title'] ) && ! empty( $parsed['body_html_part1'] ) ) {
-				return $parsed;
-			}
-
-			$last_error = "[{$model}] Incomplete JSON response fields.";
-		}
-
-		return new WP_Error( 'gemini_text_failed', $last_error );
-	}
-
-	/**
-	 * Assemble sanitized post HTML with responsive figures, callouts, and interactive FAQ accordions.
-	 *
-	 * @param array<string, mixed>             $article      Parsed AI article JSON.
-	 * @param array<int, array<string, mixed>> $built_images Uploaded attachment descriptors.
-	 * @return string
-	 */
-	private static function assemble_final_post_html( $article, $built_images ) {
+	private static function get_rich_kses_allowed() {
 		$allowed               = wp_kses_allowed_html( 'post' );
 		$allowed['details']    = array(
 			'open'  => true,
@@ -872,246 +1601,14 @@ class VTSAE_Generator {
 		$allowed['summary']    = array( 'class' => true );
 		$allowed['figure']     = array( 'class' => true );
 		$allowed['figcaption'] = array( 'class' => true );
-
-		$html = '';
-
-		if ( ! empty( $article['intro_html'] ) ) {
-			$html .= wp_kses( (string) $article['intro_html'], $allowed ) . "\n\n";
-		}
-
-		if ( ! empty( $article['direct_answer_html'] ) ) {
-			$html .= '<div class="vtsae-direct-answer">' . wp_kses( (string) $article['direct_answer_html'], $allowed ) . "</div>\n\n";
-		}
-
-		if ( ! empty( $article['body_html_part1'] ) ) {
-			$html .= wp_kses( (string) $article['body_html_part1'], $allowed ) . "\n\n";
-		}
-
-		if ( ! empty( $built_images[1]['url'] ) ) {
-			$img2  = $built_images[1];
-			$html .= '<figure class="wp-block-image size-large"><img src="' . esc_url( (string) $img2['url'] ) . '" alt="' . esc_attr( (string) $img2['alt'] ) . '" width="1200" height="750" loading="lazy" decoding="async"><figcaption>' . esc_html( (string) $img2['caption'] ) . "</figcaption></figure>\n\n";
-		}
-
-		if ( ! empty( $article['expert_box_html'] ) ) {
-			$html .= '<div class="vtsae-expert-box">' . wp_kses( (string) $article['expert_box_html'], $allowed ) . "</div>\n\n";
-		}
-
-		if ( ! empty( $built_images[2]['url'] ) ) {
-			$img3  = $built_images[2];
-			$html .= '<figure class="wp-block-image size-large"><img src="' . esc_url( (string) $img3['url'] ) . '" alt="' . esc_attr( (string) $img3['alt'] ) . '" width="1200" height="750" loading="lazy" decoding="async"><figcaption>' . esc_html( (string) $img3['caption'] ) . "</figcaption></figure>\n\n";
-		}
-
-		if ( ! empty( $article['body_html_part2'] ) ) {
-			$html .= wp_kses( (string) $article['body_html_part2'], $allowed ) . "\n\n";
-		}
-
-		if ( ! empty( $article['faqs'] ) && is_array( $article['faqs'] ) ) {
-			$html .= '<h2>' . esc_html__( 'Frequently Asked Questions', 'vts-auto-editorial-ai' ) . "</h2>\n<div class=\"vtsae-post-faq\">\n";
-			foreach ( $article['faqs'] as $i => $fq ) {
-				if ( empty( $fq['q'] ) || empty( $fq['a'] ) ) {
-					continue;
-				}
-				$open  = ( 0 === $i ) ? ' open' : '';
-				$num   = $i + 1;
-				$html .= '<details' . $open . '><summary>' . absint( $num ) . '. ' . esc_html( wp_strip_all_tags( (string) $fq['q'] ) ) . '</summary><p>' . esc_html( wp_strip_all_tags( (string) $fq['a'] ) ) . "</p></details>\n";
-			}
-			$html .= "</div>\n";
-		}
-
-		return $html;
+		return $allowed;
 	}
 
 	/**
-	 * Create a 1200x750 WebP image via AI (Cloudflare Workers AI / Gemini) or pure GD Editorial Infographic fallback,
-	 * and register it in the WordPress Media Library.
+	 * Center-crop and resize any GD resource to 1200x750.
 	 *
-	 * @param string               $api_key             Google Gemini API key.
-	 * @param string               $preferred_img_model Preferred Gemini image model.
-	 * @param array<string, mixed> $img_spec            Image specification from AI JSON.
-	 * @param array<string, mixed> $article             Article payload.
-	 * @param array<string, mixed> $cat_context         Category context.
-	 * @param array<string, mixed> $settings            Plugin settings.
-	 * @param int                  $idx                 Image slot index.
-	 * @param bool                 $watermark_badge     Whether to stamp the site's own brand badge.
-	 * @param string               $brand_name          Site brand label.
-	 * @return array<string, mixed>
-	 */
-	private static function create_and_upload_article_image( $api_key, $preferred_img_model, $img_spec, $article, $cat_context, $settings, $idx, $watermark_badge, $brand_name ) {
-		if ( ! function_exists( 'imagecreatetruecolor' ) || ! function_exists( 'imagewebp' ) ) {
-			return array(
-				'attach_id' => 0,
-				'url'       => '',
-				'engine'    => 'none',
-			);
-		}
-
-		$upload  = wp_upload_dir();
-		$out_dir = trailingslashit( $upload['path'] );
-		wp_mkdir_p( $out_dir );
-
-		$raw_slug = ! empty( $img_spec['slug'] ) ? sanitize_title( (string) $img_spec['slug'] ) : ( sanitize_title( (string) $article['slug'] ) . '-' . ( $idx + 1 ) );
-		$filename = wp_unique_filename( $out_dir, $raw_slug . '.webp' );
-		$dest     = $out_dir . $filename;
-
-		$alt_text  = ! empty( $img_spec['alt'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $img_spec['alt'] ) ) : sanitize_text_field( wp_strip_all_tags( (string) $article['title'] ) );
-		$caption   = ! empty( $img_spec['caption'] ) ? sanitize_text_field( wp_strip_all_tags( (string) $img_spec['caption'] ) ) : '';
-		$engine    = 'gd_infographic';
-		$gd_im     = null;
-		$ai_prompt = self::compose_enriched_ai_prompt( $img_spec, $idx );
-
-		// Tier 1: Optional Cloudflare Workers AI BYOK.
-		if ( ! empty( $settings['cf_account_id'] ) && ! empty( $settings['cf_api_token'] ) ) {
-			$cf_cascade = array_values(
-				array_unique(
-					array(
-						! empty( $settings['cf_image_model'] ) ? (string) $settings['cf_image_model'] : '@cf/black-forest-labs/flux-1-schnell',
-						'@cf/black-forest-labs/flux-1-schnell',
-					)
-				)
-			);
-			foreach ( $cf_cascade as $cf_model ) {
-				$cf_src = self::call_cloudflare_image_ai(
-					(string) $settings['cf_account_id'],
-					(string) $settings['cf_api_token'],
-					$cf_model,
-					$ai_prompt
-				);
-				if ( ! is_wp_error( $cf_src ) && $cf_src ) {
-					$gd_im  = self::crop_and_resize_1200x750( $cf_src );
-					$engine = 'ai';
-					self::free_gd_image( $cf_src );
-					break;
-				}
-			}
-		}
-
-		// Tier 2: Google Gemini Image BYOK.
-		if ( ! $gd_im ) {
-			$img_models = array_values(
-				array_unique(
-					array_filter(
-						array(
-							$preferred_img_model,
-							'gemini-2.5-flash-image',
-						)
-					)
-				)
-			);
-
-			foreach ( $img_models as $im_model ) {
-				$res = self::call_gemini_raw(
-					$api_key,
-					$im_model,
-					array(
-						'contents'         => array(
-							array(
-								'parts' => array( array( 'text' => $ai_prompt ) ),
-							),
-						),
-						'generationConfig' => array(
-							'responseModalities' => array( 'IMAGE' ),
-							'imageConfig'        => array( 'aspectRatio' => '16:9' ),
-						),
-					),
-					35
-				);
-
-				if ( is_wp_error( $res ) ) {
-					if ( false !== strpos( $res->get_error_message(), '429' ) || false !== stripos( $res->get_error_message(), 'quota' ) ) {
-						break;
-					}
-					continue;
-				}
-
-				$parts = isset( $res['candidates'][0]['content']['parts'] ) ? $res['candidates'][0]['content']['parts'] : array();
-				foreach ( $parts as $p ) {
-					if ( ! empty( $p['inlineData']['data'] ) ) {
-						$bin = base64_decode( (string) $p['inlineData']['data'], true );
-						if ( false !== $bin && false !== getimagesizefromstring( $bin ) ) {
-							$src_im = imagecreatefromstring( $bin );
-							if ( false !== $src_im ) {
-								$gd_im  = self::crop_and_resize_1200x750( $src_im );
-								$engine = 'ai';
-								self::free_gd_image( $src_im );
-								break 2;
-							}
-						}
-					}
-				}
-			}
-		}
-
-		// Tier 3: Pure PHP GD SaaS Editorial Infographic fallback (works offline/zero image quota on any PHP host).
-		if ( ! $gd_im ) {
-			$gd_im = self::render_gd_editorial_infographic( $img_spec, $article, $cat_context, $brand_name, $idx );
-		}
-
-		if ( ! $gd_im ) {
-			return array(
-				'attach_id' => 0,
-				'url'       => '',
-				'engine'    => 'none',
-			);
-		}
-
-		if ( $watermark_badge && 'ai' === $engine && ! empty( $brand_name ) ) {
-			self::stamp_site_brand_badge( $gd_im, $brand_name );
-		}
-
-		imagewebp( $gd_im, $dest, 88 );
-		self::free_gd_image( $gd_im );
-
-		$attach_id = wp_insert_attachment(
-			array(
-				'guid'           => trailingslashit( $upload['url'] ) . $filename,
-				'post_mime_type' => 'image/webp',
-				'post_title'     => $alt_text,
-				'post_name'      => pathinfo( $filename, PATHINFO_FILENAME ),
-				'post_excerpt'   => $caption,
-				'post_content'   => '',
-				'post_status'    => 'inherit',
-			),
-			$dest
-		);
-
-		if ( is_wp_error( $attach_id ) || ! $attach_id ) {
-			return array(
-				'attach_id' => 0,
-				'url'       => '',
-				'engine'    => $engine,
-			);
-		}
-
-		$meta = wp_generate_attachment_metadata( $attach_id, $dest );
-		wp_update_attachment_metadata( $attach_id, $meta );
-		update_post_meta( $attach_id, '_wp_attachment_image_alt', $alt_text );
-
-		return array(
-			'attach_id' => absint( $attach_id ),
-			'url'       => wp_get_attachment_url( $attach_id ),
-			'alt'       => $alt_text,
-			'caption'   => $caption,
-			'engine'    => $engine,
-		);
-	}
-
-	/**
-	 * Safely free GD resource on PHP 7.4 without triggering PHP 8.5+ deprecation warnings.
-	 *
-	 * @param mixed $im GD image resource or GdImage instance.
-	 * @return void
-	 */
-	private static function free_gd_image( $im ) {
-		if ( PHP_VERSION_ID < 80000 && is_resource( $im ) ) {
-			imagedestroy( $im ); // phpcs:ignore Generic.PHP.DeprecatedFunctions.Deprecated
-		}
-	}
-
-	/**
-	 * Center-crop and resize any GD resource to crisp 1200x750.
-	 *
-	 * @param GdImage|resource $src Source GD image.
-	 * @return GdImage|resource
+	 * @param mixed $src Source GD handle.
+	 * @return mixed
 	 */
 	private static function crop_and_resize_1200x750( $src ) {
 		$sw    = imagesx( $src );
@@ -1141,10 +1638,10 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Stamp optional subtle corner badge using the user's own WordPress Custom Logo or Brand Name.
+	 * Stamp optional subtle corner badge using the user's Custom Logo or Brand Name.
 	 *
-	 * @param GdImage|resource $im         Target GD canvas.
-	 * @param string           $brand_name Site brand text.
+	 * @param mixed  $im         Target GD canvas.
+	 * @param string $brand_name Site brand text.
 	 * @return void
 	 */
 	private static function stamp_site_brand_badge( $im, $brand_name ) {
@@ -1167,14 +1664,14 @@ class VTSAE_Generator {
 					$pill = imagecolorallocatealpha( $im, 15, 23, 42, 45 );
 					imagefilledrectangle( $im, $bx1, $by1, $tw - 20, $th - 16, $pill );
 					imagecopyresampled( $im, $lg, $bx1 + 12, $by1 + 9, 0, 0, $bw, $bh, $lw, $lh );
-					self::free_gd_image( $lg );
+					VTSAE_AI_Client::free_gd_image( $lg );
 					return;
 				}
 			}
 		}
 
 		$label = strtoupper( substr( (string) preg_replace( '/[^A-Za-z0-9 .&-]/', '', $brand_name ), 0, 22 ) );
-		if ( empty( $label ) ) {
+		if ( '' === $label ) {
 			return;
 		}
 		$tw    = imagesx( $im );
@@ -1187,14 +1684,14 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Pure PHP GD Editorial Infographic Renderer (portable across all hosts with TTF or built-in GD font fallback).
+	 * Pure PHP GD Editorial Infographic fallback renderer (using bundled Be Vietnam Pro TTF).
 	 *
 	 * @param array<string, mixed> $img_spec    Image specification.
-	 * @param array<string, mixed> $article     Article data.
+	 * @param array<string, mixed> $article     Article brief.
 	 * @param array<string, mixed> $cat_context Category context.
-	 * @param string               $brand_name  Site brand name.
+	 * @param string               $brand_name  Site brand label.
 	 * @param int                  $idx         Image index.
-	 * @return GdImage|resource|null
+	 * @return mixed
 	 */
 	private static function render_gd_editorial_infographic( $img_spec, $article, $cat_context, $brand_name, $idx ) {
 		$palettes = array(
@@ -1203,7 +1700,7 @@ class VTSAE_Generator {
 			array( array( 30, 27, 75 ), array( 67, 56, 202 ), array( 99, 102, 241 ), array( 56, 189, 248 ) ),
 			array( array( 12, 74, 110 ), array( 2, 132, 199 ), array( 14, 165, 233 ), array( 251, 191, 36 ) ),
 		);
-		$pal = $palettes[ ( crc32( ( $article['slug'] ?? 'post' ) . $idx ) & 0x7FFFFFFF ) % count( $palettes ) ];
+		$pal = $palettes[ ( crc32( (string) ( $article['slug'] ?? 'post' ) . $idx ) & 0x7FFFFFFF ) % count( $palettes ) ];
 
 		$w  = 1200;
 		$h  = 750;
@@ -1241,20 +1738,20 @@ class VTSAE_Generator {
 		$pri_ui = imagecolorallocate( $im, $pal[1][0], $pal[1][1], $pal[1][2] );
 		$lgt_ui = imagecolorallocate( $im, min( 255, $pal[2][0] + 35 ), min( 255, $pal[2][1] + 35 ), min( 255, $pal[2][2] + 35 ) );
 
-		$font_b = self::locate_system_ttf_font();
+		$font_b = self::locate_ttf_font();
 		$tag    = ! empty( $img_spec['badge_tag'] ) ? strtoupper( substr( (string) preg_replace( '/[^A-Za-z0-9 &.-]/', '', (string) $img_spec['badge_tag'] ), 0, 24 ) ) : 'EDITORIAL INSIGHTS';
 
 		self::gd_round_rect( $im, 68, 72, 420, 116, 22, $glass );
 		imagefilledellipse( $im, 92, 94, 12, 12, $accent );
 		self::gd_draw_text( $im, $font_b, 13, 110, 100, $tag, $white );
 
-		$headline = ! empty( $img_spec['headline'] ) ? wp_strip_all_tags( (string) $img_spec['headline'] ) : $cat_context['child_name'];
+		$headline = ! empty( $img_spec['headline'] ) ? wp_strip_all_tags( (string) $img_spec['headline'] ) : (string) ( $article['title'] ?? $cat_context['child_name'] );
 		$words    = explode( ' ', $headline );
 		$lines    = array( '' );
 		$li       = 0;
 		foreach ( $words as $wd ) {
 			$try = trim( $lines[ $li ] . ' ' . $wd );
-			if ( mb_strlen( $try, 'UTF-8' ) > 16 && ! empty( $lines[ $li ] ) && $li < 2 ) {
+			if ( mb_strlen( $try, 'UTF-8' ) > 18 && '' !== $lines[ $li ] && $li < 2 ) {
 				++$li;
 				$lines[ $li ] = $wd;
 			} else {
@@ -1264,17 +1761,16 @@ class VTSAE_Generator {
 
 		$ty = 210;
 		foreach ( $lines as $ln ) {
-			self::gd_draw_text( $im, $font_b, 32, 68, $ty, $ln, $white );
-			$ty += 52;
+			self::gd_draw_text( $im, $font_b, 30, 68, $ty, $ln, $white );
+			$ty += 50;
 		}
 
-		$host = wp_parse_url( home_url(), PHP_URL_HOST );
-		$host = $host ? $host : $brand_name;
+		$host = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$host = '' !== $host ? $host : $brand_name;
 
 		self::gd_round_rect( $im, 68, 610, 440, 668, 28, $glass );
-		self::gd_draw_text( $im, $font_b, 14, 92, 645, strtoupper( mb_substr( $brand_name, 0, 24, 'UTF-8' ) ), $white );
+		self::gd_draw_text( $im, $font_b, 14, 92, 645, mb_strtoupper( mb_substr( $brand_name, 0, 24, 'UTF-8' ), 'UTF-8' ), $white );
 
-		// Right SaaS analytics card illustration.
 		self::gd_round_rect( $im, 588, 128, 1142, 636, 28, $shadow );
 		self::gd_round_rect( $im, 574, 112, 1128, 620, 28, $white );
 		self::gd_round_rect( $im, 574, 112, 1128, 168, 28, $panel );
@@ -1283,7 +1779,7 @@ class VTSAE_Generator {
 		imagefilledellipse( $im, 630, 140, 13, 13, imagecolorallocate( $im, 251, 191, 36 ) );
 		imagefilledellipse( $im, 652, 140, 13, 13, imagecolorallocate( $im, 52, 211, 153 ) );
 		self::gd_round_rect( $im, 890, 127, 1104, 153, 13, $white );
-		self::gd_draw_text( $im, $font_b, 11, 906, 145, substr( (string) $host, 0, 24 ), $muted );
+		self::gd_draw_text( $im, $font_b, 11, 906, 145, substr( $host, 0, 24 ), $muted );
 
 		$k1_l = ! empty( $img_spec['kpi1_label'] ) ? mb_substr( mb_strtoupper( (string) $img_spec['kpi1_label'], 'UTF-8' ), 0, 16, 'UTF-8' ) : 'SEO QUALITY';
 		$k1_v = ! empty( $img_spec['kpi1_val'] ) ? mb_substr( (string) $img_spec['kpi1_val'], 0, 14, 'UTF-8' ) : 'E-E-A-T';
@@ -1299,7 +1795,6 @@ class VTSAE_Generator {
 		self::gd_draw_text( $im, $font_b, 17, 880, 266, $k2_v, $ink );
 
 		self::gd_round_rect( $im, 606, 318, 1096, 588, 20, $panel );
-
 		if ( 0 === ( $idx % 2 ) ) {
 			$heights = array( 72, 108, 96, 142, 176, 214 );
 			$bx      = 642;
@@ -1323,17 +1818,17 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Locate an available system TrueType font for UTF-8 text rendering if present.
+	 * Locate bundled Be Vietnam Pro Bold TTF font with system fallback.
 	 *
-	 * @return string Empty string if no TTF font is available.
+	 * @return string
 	 */
-	private static function locate_system_ttf_font() {
+	private static function locate_ttf_font() {
 		if ( ! function_exists( 'imagettftext' ) ) {
 			return '';
 		}
 		$candidates = array(
+			VTSAE_DIR . 'assets/fonts/BeVietnamPro-Bold.ttf',
 			'/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
-			'/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
 			'/System/Library/Fonts/Supplemental/Arial Bold.ttf',
 		);
 		foreach ( $candidates as $path ) {
@@ -1345,19 +1840,19 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Render text onto GD image using TrueType when available or built-in ASCII fallback.
+	 * Draw text onto GD canvas using TTF or ASCII fallback.
 	 *
-	 * @param GdImage|resource $im    GD image canvas.
-	 * @param string           $font  Optional TTF path.
-	 * @param int              $size  Point size.
-	 * @param int              $x     X coordinate.
-	 * @param int              $y     Baseline Y coordinate.
-	 * @param string           $text  String to render.
-	 * @param int              $color Allocated GD color.
+	 * @param mixed  $im    GD canvas.
+	 * @param string $font  TTF path.
+	 * @param int    $size  Font size.
+	 * @param int    $x     X coordinate.
+	 * @param int    $y     Baseline Y coordinate.
+	 * @param string $text  Text string.
+	 * @param int    $color GD color index.
 	 * @return void
 	 */
 	private static function gd_draw_text( $im, $font, $size, $x, $y, $text, $color ) {
-		if ( ! empty( $font ) && function_exists( 'imagettftext' ) ) {
+		if ( '' !== $font && function_exists( 'imagettftext' ) ) {
 			imagettftext( $im, $size, 0, $x, $y, $color, $font, $text );
 			return;
 		}
@@ -1369,13 +1864,13 @@ class VTSAE_Generator {
 	/**
 	 * Draw rounded rectangle in GD.
 	 *
-	 * @param GdImage|resource $im    GD canvas.
-	 * @param int              $x1    Left.
-	 * @param int              $y1    Top.
-	 * @param int              $x2    Right.
-	 * @param int              $y2    Bottom.
-	 * @param int              $r     Corner radius.
-	 * @param int              $color Allocated GD color.
+	 * @param mixed $im    GD canvas.
+	 * @param int   $x1    Left.
+	 * @param int   $y1    Top.
+	 * @param int   $x2    Right.
+	 * @param int   $y2    Bottom.
+	 * @param int   $r     Radius.
+	 * @param int   $color GD color index.
 	 * @return void
 	 */
 	private static function gd_round_rect( $im, $x1, $y1, $x2, $y2, $r, $color ) {
@@ -1388,111 +1883,35 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Call optional Cloudflare Workers AI text-to-image endpoint using user's own credentials.
+	 * Pick non-repeating photography composition styles for visual diversity.
 	 *
-	 * @param string $account_id Cloudflare Account ID.
-	 * @param string $api_token  Cloudflare Workers AI Token.
-	 * @param string $model      Cloudflare model identifier.
-	 * @param string $prompt     English visual prompt.
-	 * @return GdImage|resource|WP_Error
-	 */
-	public static function call_cloudflare_image_ai( $account_id, $api_token, $model, $prompt ) {
-		$account_id = trim( $account_id );
-		$api_token  = trim( $api_token );
-		if ( empty( $account_id ) || empty( $api_token ) ) {
-			return new WP_Error( 'missing_cf_creds', __( 'Missing Cloudflare Account ID or API Token.', 'vts-auto-editorial-ai' ) );
-		}
-
-		$endpoint = 'https://api.cloudflare.com/client/v4/accounts/' . rawurlencode( $account_id ) . '/ai/run/' . ltrim( $model, '/' );
-		$payload  = array( 'prompt' => $prompt );
-		if ( false !== strpos( $model, 'flux-1-schnell' ) ) {
-			$payload['steps'] = 4;
-		}
-
-		$resp = wp_remote_post(
-			$endpoint,
-			array(
-				'timeout' => 45,
-				'headers' => array(
-					'Authorization' => 'Bearer ' . $api_token,
-					'Content-Type'  => 'application/json',
-				),
-				'body'    => wp_json_encode( $payload ),
-			)
-		);
-
-		if ( is_wp_error( $resp ) ) {
-			return $resp;
-		}
-
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$raw  = wp_remote_retrieve_body( $resp );
-
-		if ( 200 !== $code || empty( $raw ) ) {
-			return new WP_Error( 'cf_http_' . $code, 'Cloudflare Workers AI HTTP ' . $code );
-		}
-
-		$bin = '';
-		if ( '{' === substr( ltrim( $raw ), 0, 1 ) ) {
-			$json = json_decode( $raw, true );
-			if ( ! empty( $json['result']['image'] ) ) {
-				$decoded = base64_decode( (string) $json['result']['image'], true );
-				$bin     = ( false !== $decoded ) ? $decoded : '';
-			} else {
-				$err_msg = isset( $json['errors'][0]['message'] ) ? (string) $json['errors'][0]['message'] : 'Invalid Cloudflare image payload';
-				return new WP_Error( 'cf_api_err', $err_msg );
-			}
-		} else {
-			$bin = $raw;
-		}
-
-		if ( empty( $bin ) || false === getimagesizefromstring( $bin ) ) {
-			return new WP_Error( 'cf_invalid_img', __( 'Unable to decode image returned by Cloudflare Workers AI.', 'vts-auto-editorial-ai' ) );
-		}
-
-		$im = imagecreatefromstring( $bin );
-		if ( false === $im ) {
-			return new WP_Error( 'cf_gd_err', __( 'GD library could not process image data.', 'vts-auto-editorial-ai' ) );
-		}
-
-		return $im;
-	}
-
-	/**
-	 * Pick non-repeating camera composition and lighting styles for visual diversity.
-	 *
-	 * @param int $img_count Number of image slots.
+	 * @param int $img_count Number of slots.
 	 * @return array<string, mixed>
 	 */
 	public static function pick_visual_style_bundle( $img_count = 2 ) {
 		$archetypes = array(
 			'overhead_flatlay'   => array(
-				'scene_directive' => 'Crisp 90-degree overhead flat-lay photograph on warm walnut and marble desk featuring sleek tablet and frameless smartphone showing clean visual analytics cards and green checkmarks alongside coffee cup and indoor greenery',
-				'camera_lens'     => '50mm f/2.8 studio overhead rig',
+				'scene_directive' => 'Crisp overhead flat-lay photograph on warm walnut desk featuring tablet and smartphone showing clean visual analytics cards alongside coffee cup and indoor greenery',
+				'camera_lens'     => '50mm f/2.8 overhead lens',
 			),
 			'team_strategy_room' => array(
-				'scene_directive' => 'Dynamic editorial photograph of modern digital specialists collaborating around a sunlit glass conference display showing colorful upward growth charts and visual UI cards',
-				'camera_lens'     => '35mm f/2.0 editorial DSLR lens',
+				'scene_directive' => 'Editorial photograph of specialists collaborating around a sunlit glass conference display showing colorful upward growth charts and visual UI cards',
+				'camera_lens'     => '35mm f/2.0 DSLR lens',
 			),
 			'multi_device_desk'  => array(
-				'scene_directive' => 'Clean designer workspace featuring ultrawide monitor, tablet on aluminum stand, and smartphone synchronized with colorful analytics charts beside an indoor plant and architectural lamp',
-				'camera_lens'     => '35mm f/2.2 crisp commercial lens',
+				'scene_directive' => 'Modern designer workspace featuring ultrawide monitor, tablet on stand, and smartphone synchronized with analytics visuals beside an indoor plant',
+				'camera_lens'     => '35mm f/2.2 commercial lens',
 			),
 			'minimalist_podium'  => array(
-				'scene_directive' => 'Minimalist commercial studio still-life of sleek frameless tablet and smartphone on beige travertine stone geometric podiums with natural window sunlight shadows and visual growth icons',
+				'scene_directive' => 'Minimalist commercial studio still-life of frameless tablet and smartphone on travertine geometric podiums with natural window sunlight shadows',
 				'camera_lens'     => '70mm f/2.8 studio lens',
-			),
-			'customer_pov'       => array(
-				'scene_directive' => 'Over-the-shoulder lifestyle photograph in a sunlit modern lounge interacting with a sleek mobile web interface displaying clean visual cards and five gold star icons, soft bokeh background',
-				'camera_lens'     => '50mm f/1.8 prime DSLR lens',
 			),
 		);
 
 		$moods = array(
-			'morning_daylight' => 'bright crisp morning window sunlight, airy natural tones, soft shadows',
-			'scandi_diffused'  => 'soft diffused studio daylight, warm oak and matte slate color harmony',
-			'navy_emerald'     => 'modern architectural daylight with deep navy glass reflections and vibrant emerald accents',
-			'golden_hour'      => 'warm directional golden-hour sunlight casting dimensional rim light',
+			'morning_daylight' => 'bright morning window sunlight, airy natural tones',
+			'scandi_diffused'  => 'soft diffused studio daylight, warm oak and matte slate harmony',
+			'navy_emerald'     => 'architectural daylight with navy glass reflections and emerald accents',
 		);
 
 		$history     = get_option( VTSAE_OPT_STYLE_HIST, array() );
@@ -1526,73 +1945,9 @@ class VTSAE_Generator {
 	}
 
 	/**
-	 * Compose final photorealistic image prompt with zero-text guardrails.
-	 *
-	 * @param array<string, mixed> $img_spec Image specification.
-	 * @param int                  $idx      Slot index.
-	 * @return string
-	 */
-	private static function compose_enriched_ai_prompt( $img_spec, $idx ) {
-		$slot = ! empty( $img_spec['visual_slot'] ) && is_array( $img_spec['visual_slot'] ) ? $img_spec['visual_slot'] : null;
-
-		if ( ! empty( $img_spec['ai_prompt'] ) ) {
-			$base = trim( (string) $img_spec['ai_prompt'] );
-			$base = (string) preg_replace( '/strictly zero text.*$/i', '', $base );
-			$base = rtrim( $base, ' ,.' );
-			if ( $slot ) {
-				return "{$base}, {$slot['lighting']}, shot on full-frame DSLR with {$slot['camera_lens']}, commercial editorial photography, strictly zero text, no words, no letters, clean visual icons only";
-			}
-			return "{$base}, commercial DSLR photography, natural daylight, strictly zero text, no words, no letters, clean visual icons only";
-		}
-
-		$fallback = self::pick_visual_style_bundle( max( 1, $idx + 1 ) );
-		$s        = $fallback['slots'][0];
-		return "Authentic commercial photograph: {$s['scene_directive']}, {$s['lighting']}, {$s['camera_lens']}, strictly zero text, no words, no letters, clean visual icons only";
-	}
-
-	/**
-	 * Perform HTTP POST to Google Generative Language REST API via WordPress HTTP API.
-	 *
-	 * @param string               $api_key Google Gemini API key.
-	 * @param string               $model   Model ID.
-	 * @param array<string, mixed> $payload Request JSON body.
-	 * @param int                  $timeout Request timeout in seconds.
-	 * @return array<string, mixed>|WP_Error
-	 */
-	private static function call_gemini_raw( $api_key, $model, $payload, $timeout = 60 ) {
-		$url = 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode( $model ) . ':generateContent';
-
-		$resp = wp_remote_post(
-			$url,
-			array(
-				'timeout' => $timeout,
-				'headers' => array(
-					'Content-Type'   => 'application/json',
-					'x-goog-api-key' => $api_key,
-				),
-				'body'    => wp_json_encode( $payload ),
-			)
-		);
-
-		if ( is_wp_error( $resp ) ) {
-			return $resp;
-		}
-
-		$code = (int) wp_remote_retrieve_response_code( $resp );
-		$body = json_decode( wp_remote_retrieve_body( $resp ), true );
-
-		if ( 200 !== $code ) {
-			$msg = isset( $body['error']['message'] ) ? (string) $body['error']['message'] : ( 'HTTP ' . $code );
-			return new WP_Error( 'gemini_http_' . $code, "HTTP {$code}: " . mb_substr( $msg, 0, 180, 'UTF-8' ) );
-		}
-
-		return is_array( $body ) ? $body : new WP_Error( 'invalid_json', __( 'Invalid JSON response from Google Gemini API.', 'vts-auto-editorial-ai' ) );
-	}
-
-	/**
 	 * Mark processed Keyword Queue item or RSS item hash so it never repeats.
 	 *
-	 * @param array<string, string> $topic   Processed topic descriptor.
+	 * @param array<string, string> $topic   Processed topic metadata.
 	 * @param int                   $post_id Created WordPress post ID.
 	 * @return void
 	 */
@@ -1608,6 +1963,7 @@ class VTSAE_Generator {
 						break;
 					}
 				}
+				unset( $item );
 				update_option( VTSAE_OPT_QUEUE, $queue, false );
 			}
 		} elseif ( 'rss' === $topic['type'] && ! empty( $topic['rss_url'] ) ) {
@@ -1616,7 +1972,7 @@ class VTSAE_Generator {
 				$used = array();
 			}
 			$used[] = md5( $topic['rss_url'] );
-			$used   = array_slice( array_values( array_unique( $used ) ), -500 );
+			$used   = array_slice( array_values( array_unique( $used ) ), -400 );
 			update_option( VTSAE_OPT_USED_RSS, $used, false );
 		}
 	}

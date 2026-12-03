@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       VTS Auto Editorial AI
+ * Plugin Name:       VTS BYOK SEO Writer
  * Plugin URI:        https://viettechsoft.com/vts-auto-editorial-ai/
- * Description:       Automated E-E-A-T editorial workflow using your own AI keys: keyword queue, RSS synthesis, internal link weaving, WebP visuals, SEO meta, and jitter scheduling.
- * Version:           1.0.0
+ * Description:       Bring-Your-Own-Key (BYOK) SEO writer supporting Core AI Client, Gemini, OpenAI, and OpenRouter: 4-pass E-E-A-T drafting, humanizer, WebP diagrams, 1-click post upgrades, and optional Google Maps sync.
+ * Version:           2.0.0
  * Requires at least: 6.4
  * Requires PHP:      7.4
  * Author:            Viettechsoft
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'VTSAE_VERSION', '1.0.0' );
+define( 'VTSAE_VERSION', '2.0.0' );
 define( 'VTSAE_PLUGIN_FILE', __FILE__ );
 define( 'VTSAE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'VTSAE_URL', plugin_dir_url( __FILE__ ) );
@@ -32,36 +32,62 @@ define( 'VTSAE_OPT_USED_RSS', 'vtsae_used_rss_hashes' );
 define( 'VTSAE_OPT_STYLE_HIST', 'vtsae_recent_visual_styles' );
 
 require_once VTSAE_DIR . 'includes/class-vtsae-seed-data.php';
+require_once VTSAE_DIR . 'includes/class-vtsae-ai-client.php';
+require_once VTSAE_DIR . 'includes/class-vtsae-humanizer.php';
+require_once VTSAE_DIR . 'includes/class-vtsae-diagram-renderer.php';
+require_once VTSAE_DIR . 'includes/class-vtsae-gbp-sync.php';
 require_once VTSAE_DIR . 'includes/class-vtsae-generator.php';
 require_once VTSAE_DIR . 'includes/class-vtsae-scheduler.php';
 require_once VTSAE_DIR . 'includes/class-vtsae-admin-ui.php';
 
 /**
- * Return default settings (strictly opt-in: automation disabled until configured by admin).
+ * Return default settings (strictly opt-in: automation and external API calls disabled until configured by admin).
  *
  * @return array<string, mixed>
  */
 function vtsae_default_settings() {
 	return array(
-		'enabled'            => '0',
-		'consent_external'   => '0',
-		'api_key'            => '',
-		'cf_account_id'      => '',
-		'cf_api_token'       => '',
-		'cf_image_model'     => '@cf/black-forest-labs/flux-1-schnell',
-		'text_model'         => 'gemini-2.5-flash',
-		'image_model'        => 'gemini-2.5-flash-image',
-		'output_language'    => 'English',
-		'brand_name'         => get_bloginfo( 'name' ),
-		'brand_context'      => '',
-		'cta_text'           => '',
-		'posts_per_day'      => 3,
-		'images_per_post'    => 2,
-		'watermark_badge'    => '0',
-		'post_status'        => 'draft',
-		'source_mix'         => 'queue_only',
-		'active_hours_start' => 8,
-		'active_hours_end'   => 20,
+		'enabled'                => '0',
+		'consent_external'       => '0',
+		// Multi-Provider Text AI (WordPress 7.0+ Core AI Client first, with BYOK providers for WP 6.4-6.9 or custom routing).
+		'text_provider'          => 'wp_ai_client',
+		'api_key'                => '',
+		'text_model'             => 'gemini-2.5-flash',
+		'gemini_paid_key'        => '',
+		'gemini_paid_model'      => 'gemini-2.5-pro',
+		'gemini_paid_fast_model' => 'gemini-2.5-flash',
+		'openai_api_key'         => '',
+		'openai_model'           => 'gpt-4.1',
+		'openai_fast_model'      => 'gpt-4.1-mini',
+		'custom_base_url'        => '',
+		'smart_routing'          => '1',
+		// Multi-Provider Image AI (WordPress 7.0+ Core AI Client or BYOK).
+		'image_provider'         => 'wp_ai_client',
+		'cf_account_id'          => '',
+		'cf_api_token'           => '',
+		'cf_image_model'         => '@cf/black-forest-labs/flux-1-schnell',
+		'image_model'            => 'gemini-2.5-flash-image',
+		'openai_image_model'     => 'gpt-image-1',
+		// Editorial Quality Suite v2.0.
+		'enable_deep_4pass'      => '1',
+		'enable_humanizer'       => '1',
+		'enable_diagram_webp'    => '1',
+		'enable_vision_check'    => '1',
+		'enable_web_grounding'   => '1',
+		// Publication Profile & Brand Knowledge Base.
+		'output_language'        => 'English',
+		'brand_name'             => get_bloginfo( 'name' ),
+		'brand_context'          => '',
+		'brand_knowledge_base'   => '',
+		'cta_text'               => '',
+		// Schedule & Publishing.
+		'posts_per_day'          => 3,
+		'images_per_post'        => 3,
+		'watermark_badge'        => '0',
+		'post_status'            => 'draft',
+		'source_mix'             => 'queue_only',
+		'active_hours_start'     => 8,
+		'active_hours_end'       => 20,
 	);
 }
 
@@ -81,10 +107,10 @@ function vtsae_get_settings() {
 /**
  * Record an entry in the activity log (retains latest 80 entries).
  *
- * @param string $status  Status slug ('success' or 'error').
+ * @param string $status  Status slug ('success', 'info', or 'error').
  * @param string $title   Event title.
  * @param string $detail  Additional diagnostic message.
- * @param int    $post_id Optional created WordPress post ID.
+ * @param int    $post_id Optional created or upgraded WordPress post ID.
  * @return void
  */
 function vtsae_log( $status, $title, $detail = '', $post_id = 0 ) {
@@ -108,7 +134,7 @@ function vtsae_log( $status, $title, $detail = '', $post_id = 0 ) {
 
 /**
  * Plugin activation callback.
- * Note: Does NOT make any outbound HTTP calls or enable automated publishing without user opt-in.
+ * Does NOT make any outbound HTTP calls or enable automated publishing without explicit user opt-in.
  *
  * @return void
  */
@@ -127,11 +153,12 @@ register_activation_hook( __FILE__, 'vtsae_activate' );
  */
 function vtsae_deactivate() {
 	wp_clear_scheduled_hook( 'vtsae_cron_tick' );
+	wp_clear_scheduled_hook( 'vtsae_deferred_gbp_sync_post' );
 }
 register_deactivation_hook( __FILE__, 'vtsae_deactivate' );
 
 /**
- * Add quick Settings and Docs links on the Plugins list table.
+ * Add quick Settings link on the Plugins list table.
  *
  * @param array<int, string> $links Existing action links.
  * @return array<int, string>
@@ -145,8 +172,9 @@ function vtsae_plugin_action_links( $links ) {
 }
 add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), 'vtsae_plugin_action_links' );
 
-// Initialize Scheduler and Admin UI.
+// Initialize Scheduler, Opt-In GBP Sync, and Admin UI.
 VTSAE_Scheduler::init();
+VTSAE_GBP_Sync::init();
 if ( is_admin() ) {
 	VTSAE_Admin_UI::init();
 }

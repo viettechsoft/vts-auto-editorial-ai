@@ -1,0 +1,48 @@
+name: Deploy to WordPress.org Plugin Directory
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Plugin release version matching readme.txt Stable tag (e.g. 2.0.0)'
+        required: true
+        default: '2.0.0'
+        type: string
+      dry_run:
+        description: 'Dry run only (stage SVN without committing)'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  deploy:
+    name: Deploy to WordPress.org SVN
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          if [ -n "${{ inputs.version }}" ]; then
+            echo "tag=${{ inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            TAG="${GITHUB_REF_NAME#v}"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: WordPress.org Plugin Deploy (10up)
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: vts-auto-editorial-ai
+          VERSION: ${{ steps.ver.outputs.tag }}
+          BUILD_DIR: wordpress-plugin/vts-auto-editorial-ai
+          ASSETS_DIR: .wordpress-org
+        with:
+          dry-run: ${{ inputs.dry_run || false }}

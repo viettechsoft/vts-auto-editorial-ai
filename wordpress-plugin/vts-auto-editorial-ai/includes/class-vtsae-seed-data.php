@@ -1,6 +1,9 @@
 <?php
 /**
- * Starter Seed Topics & Curated International RSS Feed Templates.
+ * Starter Seed Topics for VTS BYOK SEO Writer.
+ *
+ * No third-party external RSS feed URLs are hardcoded or pre-seeded; administrators add only
+ * the RSS/Atom sources they explicitly choose under RSS Sources.
  *
  * @package VTS_Auto_Editorial_AI
  */
@@ -10,12 +13,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Manages initial starter keyword topics and RSS feed presets.
+ * Manages initial starter keyword topics and empty opt-in RSS feeds option.
  */
 class VTSAE_Seed_Data {
 
 	/**
-	 * Populate initial RSS feed presets (disabled until RSS mode is used) and starter topics if options do not exist yet.
+	 * Initialize starter keyword topics and an empty RSS feeds list if options do not exist yet.
 	 *
 	 * @return void
 	 */
@@ -44,57 +47,12 @@ class VTSAE_Seed_Data {
 	}
 
 	/**
-	 * Curated authoritative industry RSS feeds (all disabled by default until user opts in).
+	 * Return an empty RSS feed list by default so no undocumented third-party feed URLs are bundled.
 	 *
 	 * @return array<int, array<string, mixed>>
 	 */
 	public static function get_default_rss_feeds() {
-		$cat_slug = self::get_default_category_slug();
-
-		return array(
-			array(
-				'id'       => 'google_search_central',
-				'name'     => 'Google Search Central Blog',
-				'url'      => 'https://developers.google.com/search/blog/rss.xml',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-			array(
-				'id'       => 'google_web_dev',
-				'name'     => 'web.dev (Core Web Vitals & Performance)',
-				'url'      => 'https://web.dev/feed.xml',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-			array(
-				'id'       => 'search_engine_journal',
-				'name'     => 'Search Engine Journal',
-				'url'      => 'https://www.searchenginejournal.com/feed/',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-			array(
-				'id'       => 'smashing_magazine',
-				'name'     => 'Smashing Magazine (UX & Frontend)',
-				'url'      => 'https://www.smashingmagazine.com/feed/',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-			array(
-				'id'       => 'wordpress_news',
-				'name'     => 'WordPress.org Official News',
-				'url'      => 'https://wordpress.org/news/feed/',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-			array(
-				'id'       => 'copyblogger_content',
-				'name'     => 'Copyblogger (Content Strategy)',
-				'url'      => 'https://copyblogger.com/feed/',
-				'cat_slug' => $cat_slug,
-				'enabled'  => 0,
-			),
-		);
+		return array();
 	}
 
 	/**

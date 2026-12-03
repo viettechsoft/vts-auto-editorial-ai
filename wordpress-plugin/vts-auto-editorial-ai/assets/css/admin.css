@@ -1,10 +1,10 @@
 /**
- * Admin Styles for VTS Auto Editorial AI
+ * Admin Styles for VTS BYOK SEO Writer
  *
  * @package VTS_Auto_Editorial_AI
  */
 .vtsae-wrap {
-	max-width: 1160px;
+	max-width: 1180px;
 	margin: 20px 20px 40px 0;
 	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, sans-serif;
 }
@@ -81,7 +81,7 @@
 	margin-bottom: 6px;
 }
 .vtsae-stat-card strong {
-	font-size: 20px;
+	font-size: 19px;
 	color: #0f172a;
 }
 .vtsae-card {
@@ -95,6 +95,26 @@
 	margin-top: 0;
 	font-size: 17px;
 	color: #0f172a;
+}
+.vtsae-muted-text {
+	color: #64748b;
+	margin-top: 0;
+}
+.vtsae-sub-meta {
+	font-size: 12px;
+	color: #64748b;
+	margin-top: 3px;
+}
+.vtsae-divider {
+	border: 0;
+	border-top: 1px solid #f1f5f9;
+	margin: 18px 0;
+}
+.vtsae-btn-row {
+	display: flex;
+	gap: 10px;
+	flex-wrap: wrap;
+	align-items: center;
 }
 .vtsae-btn-primary {
 	background: #10b981;
@@ -114,7 +134,8 @@
 	color: #fff;
 }
 .vtsae-btn-primary:disabled,
-.vtsae-btn-sec:disabled {
+.vtsae-btn-sec:disabled,
+.vtsae-btn-upgrade:disabled {
 	opacity: 0.65;
 	cursor: wait;
 }
@@ -136,6 +157,24 @@
 	background: #dbeafe;
 	color: #1e40af;
 }
+.vtsae-btn-upgrade {
+	background: #f8fafc;
+	color: #0f172a;
+	border: 1px solid #cbd5e1;
+	padding: 6px 12px;
+	border-radius: 8px;
+	font-weight: 600;
+	font-size: 12.5px;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+.vtsae-btn-upgrade:hover {
+	background: #eff6ff;
+	border-color: #2563eb;
+	color: #1d4ed8;
+}
 .vtsae-slot-pill {
 	display: inline-flex;
 	align-items: center;
@@ -155,6 +194,58 @@
 	background: #eff6ff;
 	color: #1e40af;
 	border: 1px solid #bfdbfe;
+}
+.vtsae-badge {
+	display: inline-block;
+	padding: 3px 9px;
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 700;
+}
+.vtsae-badge-green {
+	background: #dcfce7;
+	color: #166534;
+}
+.vtsae-badge-amber {
+	background: #fef3c7;
+	color: #92400e;
+}
+.vtsae-badge-red {
+	background: #fee2e2;
+	color: #991b1b;
+}
+.vtsae-badge-blue {
+	background: #dbeafe;
+	color: #1e40af;
+}
+.vtsae-badge-slate {
+	background: #f1f5f9;
+	color: #475569;
+}
+.vtsae-status-ok {
+	color: #059669;
+	font-weight: 700;
+}
+.vtsae-status-err {
+	color: #dc2626;
+	font-weight: 700;
+}
+.vtsae-provider-panel {
+	background: #f8fafc;
+	border: 1px solid #e2e8f0;
+	border-radius: 10px;
+	padding: 14px 16px;
+	margin-top: 12px;
+}
+.vtsae-inline-lbl {
+	display: inline-block;
+	width: 185px;
+	font-weight: 600;
+}
+.vtsae-two-col {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 18px;
 }
 .vtsae-live-box {
 	display: none;
@@ -192,6 +283,7 @@
 	padding: 10px 12px;
 	border-bottom: 1px solid #f1f5f9;
 	text-align: left;
+	vertical-align: middle;
 }
 .vtsae-table th {
 	background: #f8fafc;
@@ -230,10 +322,22 @@
 	gap: 10px;
 	margin-bottom: 16px;
 }
-@media (max-width: 900px) {
+.vtsae-loc-item {
+	background: #f8fafc;
+	border: 1px solid #cbd5e1;
+	border-radius: 8px;
+	padding: 10px 12px;
+	margin-bottom: 8px;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 10px;
+}
+@media (max-width: 960px) {
 	.vtsae-stats {
 		grid-template-columns: 1fr 1fr;
 	}
+	.vtsae-two-col,
 	.vtsae-feed-grid {
 		grid-template-columns: 1fr;
 	}
